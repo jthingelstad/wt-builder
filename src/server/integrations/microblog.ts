@@ -161,7 +161,9 @@ export async function fetchPost(url: string): Promise<RemoteFields | null> {
   const body = (await res.json()) as { properties?: MicropubProperties };
   const p = body.properties;
   if (!p) return null;
-  return { title: first(p.name).trim(), body: first(p.content) };
+  // The categories ride along for the write-back, which must send them back
+  // (see updatePost). They are not mirrored: the issue never edits them.
+  return { title: first(p.name).trim(), body: first(p.content), tags: p.category ?? [] };
 }
 
 export function candidateToItem(c: Candidate): Item {
@@ -196,6 +198,12 @@ export interface UpdateResult {
  *
  * Guarded by the same flag as Pinboard write-back because it mutates a
  * published post.
+ *
+ * The post's categories are sent back with the content, as read a moment
+ * before. micro.blog empties a post's categories on a replace that names
+ * only its content, and the categories are the Librarian's, not the
+ * issue's: four posts filed by the Librarian lost theirs to a write-back
+ * (two on 2026-10-25, two on 2026-11-14) before this.
  */
 export async function updatePost(item: Item): Promise<UpdateResult> {
   if (!item.source_url) return { sync_state: 'failed', error: 'item has no source_url' };
@@ -206,6 +214,7 @@ export async function updatePost(item: Item): Promise<UpdateResult> {
   // Compare-and-set, on the same terms as Pinboard: a post edited on the
   // blog since the last scan must not be replaced unseen, and a read that
   // fails writes nothing (review 2026-09-27, §4).
+  let categories: string[] = [];
   try {
     const remote = await fetchPost(item.source_url);
     if (remote === null) {
@@ -217,6 +226,7 @@ export async function updatePost(item: Item): Promise<UpdateResult> {
         error: 'Micro.blog changed since the last scan — nothing was written; Keep mine or Take theirs in the inspector',
       };
     }
+    categories = remote.tags ?? [];
   } catch (err) {
     return {
       sync_state: 'failed',
@@ -226,6 +236,7 @@ export async function updatePost(item: Item): Promise<UpdateResult> {
 
   const replace: Record<string, unknown[]> = { content: [String(item.body ?? '')] };
   if (item.title) replace.name = [item.title];
+  if (categories.length) replace.category = [...categories];
 
   try {
     const res = await fetch(MICROPUB, {

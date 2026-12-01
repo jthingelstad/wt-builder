@@ -356,6 +356,9 @@ finished, what is half-finished, and what has never run.
   A read that fails writes nothing: the item is `failed` ("could not read
   the bookmark first — your edit is kept") until Retry (2026-09-28, review
   2026-09-27 §4; it used to write blind).
+  A Micro.blog write sends the post's categories back with its content, as
+  read by that same fetch: micro.blog empties them on a content-only replace,
+  and they are the Librarian's (2026-12-01; four filed posts had lost theirs).
   A successful write moves the snapshot to what was written. Writes to one
   item run one at a time, each reading the item when its turn comes, and an
   item is marked synced only if it still says what was written; otherwise
