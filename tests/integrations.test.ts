@@ -266,6 +266,53 @@ describe('a Micro.blog update whose read fails writes nothing', () => {
   });
 });
 
+// micro.blog empties a post's categories on a replace that names only its
+// content. The categories are the Librarian's; four filed posts lost theirs
+// to a write-back before the update sent them back (2026-12-01).
+describe('a Micro.blog update sends the post\'s categories back with its content', () => {
+  const run = async (category: string[] | undefined) => {
+    const { config, credentials } = await import('../src/server/config.ts');
+    const { updatePost } = await import('../src/server/integrations/microblog.ts');
+    credentials.microblogToken = 'test-token';
+    config.microblogWriteBack = true;
+    const posts: { action?: string; url?: string; replace: Record<string, unknown[]> }[] = [];
+    vi.stubGlobal('fetch', async (_input: string | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return new Response('{}', { status: 202 }); }
+      return Response.json({ type: ['h-entry'], properties: {
+        url: ['https://www.thingelstad.com/p.html'], content: ['As scanned.'],
+        ...(category ? { category } : {}),
+      } });
+    });
+    try {
+      const result = await updatePost(item({
+        source_url: 'https://www.thingelstad.com/p.html', body: 'Edited here.',
+        source_snapshot: { title: '', body: 'As scanned.' }, sync_state: 'syncing',
+      }));
+      return { result, posts };
+    } finally {
+      vi.unstubAllGlobals();
+      credentials.microblogToken = undefined;
+      config.microblogWriteBack = false;
+    }
+  };
+
+  it('a filed post keeps its categories, as read just before the write', async () => {
+    const { result, posts } = await run(['Music', 'Things 4 Good']);
+    expect(result.sync_state).toBe('synced');
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.action).toBe('update');
+    expect(posts[0]!.replace).toEqual({ content: ['Edited here.'], category: ['Music', 'Things 4 Good'] });
+  });
+
+  it('a post with no categories gets none, and no empty list', async () => {
+    for (const category of [undefined, []]) {
+      const { result, posts } = await run(category);
+      expect(result.sync_state).toBe('synced');
+      expect(posts[0]!.replace).toEqual({ content: ['Edited here.'] });
+    }
+  });
+});
+
 // Jamie does not use Micro.blog drafts, and a q=source read of the account
 // (2026-09-28, 100 posts) found every one "published". Insurance all the
 // same: if q=source ever returns a draft, it must not reach a reader
