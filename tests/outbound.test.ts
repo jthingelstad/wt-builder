@@ -146,6 +146,17 @@ describe('tagOutboundLinks', () => {
     expect(tag('see https://example.com/a_b_')).toContain(`href="https://example.com/a_b_?`);
   });
 
+  it('reads a destination with spaces inside its parentheses', () => {
+    expect(tag('[Read]( https://example.com/post )')).toBe(`[Read](https://example.com/post?${TAGS})`);
+    expect(tag('![a]( https://example.com/i.png )')).toBe('![a]( https://example.com/i.png )');
+  });
+
+  it('leaves a fence of four or more alone, closed by a longer one too', () => {
+    for (const code of ['~~~~\ncurl https://example.com/api\n~~~~', '````\n```\nhttps://example.com/a\n```\n`````']) {
+      expect(tag(code)).toBe(code);
+    }
+  });
+
   it('leaves code the email already rendered to HTML alone', () => {
     for (const code of [
       '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',

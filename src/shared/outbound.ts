@@ -95,9 +95,10 @@ const HOLD = '\u0000';
 
 /**
  * Fenced code, inside a quote or a list too: the fence may follow indentation
- * and `>` markers, and closes with the same kind of fence (Codex on #22).
+ * and `>` markers, is three or more backticks or tildes, and closes with at
+ * least as many of the same (Codex on #22).
  */
-const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:>[ \t]?)*[ \t]*\2[ \t]*$/gm;
+const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(([`~])\3{2,})[^\n]*\n[\s\S]*?^[ \t]*(?:>[ \t]?)*[ \t]*\2\3*[ \t]*$/gm;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 /** Code the email has already rendered to HTML (Membership, a Thingy echo): held whole (Codex on #22). */
 const HTML_CODE = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi;
@@ -106,9 +107,10 @@ const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
 const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
 /**
  * `](destination "title")`: a Markdown link's or image's target (one level of
- * parentheses inside), its title in any of CommonMark's three quotings.
+ * parentheses inside), its title in any of CommonMark's three quotings, with
+ * the spaces CommonMark allows inside the parentheses (Codex on #22).
  */
-const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?)\)/g;
+const MD_DEST = /\]\([ \t]*((?:[^()\s]|\([^()\s]*\))*)((?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?)[ \t]*\)/g;
 // A held placeholder (\u0000) ends a URL: in the email's pre-rendered HTML a
 // bare URL can run straight into a held </p> (Codex on #22).
 const BARE = /https?:\/\/(?:[^\s<>()[\]"'`\u0000]|\([^\s<>()"'`\u0000]*\))+/g;
