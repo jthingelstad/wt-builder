@@ -133,8 +133,10 @@ export function contentFindings(doc: IssueDoc): DeliverabilityFinding[] {
   }
   const httpsOf = (href: string) => https.get(linkKey(href) ?? href);
 
+  // Links are traced to their items in the edition as written; the size is
+  // the email as sent, tags and all (Codex on #22).
   const html = markdownToSafeHtml(renderEmail(doc, { tagged: false }));
-  const bytes = new TextEncoder().encode(html).length;
+  const bytes = new TextEncoder().encode(markdownToSafeHtml(renderEmail(doc))).length;
   if (bytes > BODY_HTML_WARN_BYTES) {
     add({
       key: 'size', kind: 'size',
