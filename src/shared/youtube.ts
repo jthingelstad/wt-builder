@@ -82,7 +82,9 @@ export function youtubeBlock(block: string): YouTubeVideo | null {
     // Micro.blog's autolink names the address it links; words of Jamie's do not.
     const label = link[1]!.trim().replace(/^https?:\/\//i, '');
     const target = link[2]!.replace(/^https?:\/\//i, '');
-    return label && target.startsWith(label) ? youtubeVideo(link[2]!) : null;
+    // It names the whole host at least: `[youtube](…)` is a word (Codex on #24).
+    const host = target.split('/')[0]!;
+    return label.length >= host.length && target.startsWith(label) ? youtubeVideo(link[2]!) : null;
   }
   // A URL and nothing else: words after it are Jamie's, and stay (Codex on #24).
   const bare = text.replace(/^<(.*)>$/, '$1');

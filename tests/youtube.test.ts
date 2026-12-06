@@ -55,6 +55,8 @@ describe('youtubeBlock', () => {
 
   it('is not a link with words of Jamie’s, or a URL inside a sentence', () => {
     expect(youtubeBlock(`[Watch the talk](${WATCH})`)).toBeNull();
+    expect(youtubeBlock(`[youtube](${WATCH})`)).toBeNull();
+    expect(youtubeBlock(`[www.youtube](${WATCH})`)).toBeNull();
     expect(youtubeBlock(`See ${WATCH} for more.`)).toBeNull();
     expect(youtubeBlock(`${WATCH}\nand a second line`)).toBeNull();
     expect(youtubeBlock(`${WATCH}&feature=shared This is my explanation.`)).toBeNull();
