@@ -96,9 +96,10 @@ const HOLD = '\u0000';
 /**
  * Fenced code, inside a quote or a list too: the fence may follow indentation
  * and `>` markers, is three or more backticks or tildes, and closes with at
- * least as many of the same (Codex on #22).
+ * least as many of the same; one never closed runs to the end, as CommonMark
+ * reads it (Codex on #22).
  */
-const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(([`~])\3{2,})[^\n]*\n[\s\S]*?^[ \t]*(?:>[ \t]?)*[ \t]*\2\3*[ \t]*$/gm;
+const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(([`~])\3{2,})[^\n]*\n[\s\S]*?(?:^[ \t]*(?:>[ \t]?)*[ \t]*\2\3*[ \t]*$|(?![\s\S]))/gm;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 /** Code the email has already rendered to HTML (Membership, a Thingy echo): held whole (Codex on #22). */
 const HTML_CODE = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi;
@@ -139,8 +140,12 @@ function openOf(text: string, close: number): number {
   return -1;
 }
 
-const decodeAttr = (v: string) => v.replace(/&amp;/g, '&');
-const encodeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+/** An attribute's or rendered text's URL as written: every character reference decoded (Codex on #22). */
+const NAMED: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+const decodeAttr = (v: string) => v.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(amp|quot|apos|lt|gt));/gi,
+  (m, dec?: string, hex?: string, name?: string) =>
+    dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : NAMED[name!.toLowerCase()] ?? m);
+const encodeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /**
  * An indented code block: lines of four spaces or a tab that open after a
