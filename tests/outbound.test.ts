@@ -85,6 +85,14 @@ describe('tagOutboundLinks', () => {
       .toBe(`See <a href="https://example.com/a?${TAGS.replace(/&/g, '&amp;')}">https://example.com/a</a>.`);
   });
 
+  it('tags a bare URL in HTML the email rendered already, ending it at the tag, encoding once', () => {
+    const amp = TAGS.replace(/&/g, '&amp;');
+    expect(tag('<p>See https://example.com/a</p>', 'email'))
+      .toBe(`<p>See <a href="https://example.com/a?${amp.replace(/web/, 'email')}">https://example.com/a</a></p>`);
+    expect(tag('<p>See https://example.com/?a=1&amp;b=2 now.</p>', 'email'))
+      .toBe(`<p>See <a href="https://example.com/?a=1&amp;b=2&amp;${amp.replace(/web/, 'email')}">https://example.com/?a=1&amp;b=2</a> now.</p>`);
+  });
+
   it('leaves a YouTube URL on its own line exactly as written', () => {
     expect(tag('Watch:\n\nhttps://www.youtube.com/watch?v=ZWXcCeQ6DfU\n\nNext.')).toBe('Watch:\n\nhttps://www.youtube.com/watch?v=ZWXcCeQ6DfU\n\nNext.');
   });
