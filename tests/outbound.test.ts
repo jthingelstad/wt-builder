@@ -100,6 +100,18 @@ describe('tagOutboundLinks', () => {
   it('leaves code alone', () => {
     expect(tag('Run `curl https://a.com` now')).toBe('Run `curl https://a.com` now');
     expect(tag('```\nhttps://a.com\n```')).toBe('```\nhttps://a.com\n```');
+    const indented = 'Try:\n\n    curl https://example.com/api\n    curl https://example.com/b\n\nThen https://c.com';
+    expect(tag(indented)).toBe(indented.replace('Then https://c.com', `Then <a href="https://c.com/?${TAGS.replace(/&/g, '&amp;')}">https://c.com</a>`));
+  });
+
+  it('keeps a title in single quotes or parentheses', () => {
+    expect(tag("[Read](https://example.com/post 'Article title')")).toBe(`[Read](https://example.com/post?${TAGS} 'Article title')`);
+    expect(tag('[Read](https://example.com/post (Article title))')).toBe(`[Read](https://example.com/post?${TAGS} (Article title))`);
+    expect(tag("![A](https://img.example/p.jpg 'A frame')")).toBe("![A](https://img.example/p.jpg 'A frame')");
+  });
+
+  it('never wraps a destination it does not recognise in an <a>', () => {
+    expect(tag('[odd](https://example.com/a b c)')).toBe('[odd](https://example.com/a b c)');
   });
 
   it('leaves Liquid and the newsletter\'s own pages alone', () => {
