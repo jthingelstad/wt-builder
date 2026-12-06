@@ -227,6 +227,11 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     // A destination no pass above recognised (`](…` or `<…`) is left as it
     // is: an <a> inside one breaks the link it belongs to.
     if (all.slice(at - 2, at) === '](' || all[at - 1] === '<') return url;
+    // In HTML the email rendered already, a quotation mark around a URL is
+    // an entity (`&quot;https://…&quot;`): the URL ends there (Codex on #22).
+    const entity = /&(?:quot|apos|lt|gt|#0*39|#x0*27|#0*34|#x0*22);/i.exec(url);
+    const after = entity ? url.slice(entity.index) : '';
+    url = entity ? url.slice(0, entity.index) : url;
     // Sentence punctuation after a bare URL is the sentence's, not the URL's;
     // so is the closing "_" of `_https://…_` (Codex on #22). An underscore
     // ends a URL only when one opened before it.
@@ -237,7 +242,7 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     // anchor encodes it once (Codex on #22).
     const decoded = decodeAttr(bare);
     const tagged = tag(decoded);
-    return (tagged === decoded ? bare : hold(`<a href="${encodeAttr(tagged)}">${decoded.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)) + trail;
+    return (tagged === decoded ? bare : hold(`<a href="${encodeAttr(tagged)}">${decoded.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)) + trail + after;
   });
 
   // A held link label can hold an earlier hold (an HTML tag, a code span),
