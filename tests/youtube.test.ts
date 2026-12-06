@@ -57,6 +57,7 @@ describe('youtubeBlock', () => {
     expect(youtubeBlock(`[Watch the talk](${WATCH})`)).toBeNull();
     expect(youtubeBlock(`See ${WATCH} for more.`)).toBeNull();
     expect(youtubeBlock(`${WATCH}\nand a second line`)).toBeNull();
+    expect(youtubeBlock(`${WATCH}&feature=shared This is my explanation.`)).toBeNull();
   });
 });
 
@@ -88,6 +89,22 @@ describe('the editions', () => {
   it('leaves a video address in fenced code as written', () => {
     const text = `\`\`\`\n\n${WATCH}\n\n\`\`\``;
     expect(withYouTubeEmbeds(text, 'website')).toBe(text);
+  });
+
+  it('closes a fence only on the same character, at least as long', () => {
+    for (const text of [
+      `\`\`\`\`\n\`\`\`\n\n${WATCH}\n\n\`\`\`\`\``,
+      `~~~\n\`\`\`\n\n${WATCH}\n\n~~~`,
+    ]) expect(withYouTubeEmbeds(text, 'website')).toBe(text);
+    expect(withYouTubeEmbeds(`~~~\ncode\n~~~\n\n${WATCH}`, 'website')).toContain('<iframe');
+  });
+
+  it('links the video in the email\u2019s own frames, where Buttondown embeds nothing', () => {
+    const doc = fixture();
+    doc.items['quote-kay']!.commentary = `Watch it:\n\n${WATCH}`;
+    const email = renderEmail(doc);
+    expect(email).toContain(`Watch it on YouTube</a>`);
+    expect(email).toContain(`href="${WATCH}"`);
   });
 });
 
