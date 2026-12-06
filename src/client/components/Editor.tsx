@@ -191,12 +191,22 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
     el.classList.add('arrived');
     setTimeout(() => el.classList.remove('arrived'), 1800);
   }, []);
-  // From the Send line: taken to the row, as a strip tick takes him.
+  // From the Send line: taken to the row, as a strip tick takes him. Only
+  // the expanded Website and Email lenses draw an item's row (and a hidden
+  // item's Show strip): the Audio script and the collapsed view do not, so
+  // a jump from either opens the Website lens first (Codex on #23). Once per
+  // jump: switching to Audio afterwards is not undone.
+  const landed = useRef(0);
   useEffect(() => {
-    if (!jumpTo || covered) return;
-    const frame = requestAnimationFrame(() => goTo(jumpTo.anchor));
+    if (!jumpTo || covered || landed.current === jumpTo.n) return;
+    if (collapsed) { setCollapsed(false); return; }
+    if (lens === 'audio') { setLens('website'); return; }
+    const frame = requestAnimationFrame(() => {
+      landed.current = jumpTo.n;
+      goTo(jumpTo.anchor);
+    });
     return () => cancelAnimationFrame(frame);
-  }, [jumpTo?.n, covered]);
+  }, [jumpTo?.n, covered, collapsed, lens]);
   const select = useCallback((anchor: string | null) => {
     setSelected(anchor);
     setPeeking(false);
