@@ -27,4 +27,12 @@ describe('silentSections', () => {
     doc.items['journal-long']!.channels = { ...off, email: true };
     expect(silentSections(doc)).toEqual([]);
   });
+
+  it('anchors to an item the canvas draws, never one the window left out', () => {
+    const doc = fixture();
+    // The first Journal post falls before the window; the rest are hidden.
+    doc.items['journal-boat']!.published_at = '2026-04-01T10:00:00-05:00';
+    for (const id of ['journal-pizza', 'journal-list', 'journal-concert']) doc.items[id]!.channels = { ...off };
+    expect(silentSections(doc)).toEqual([{ id: 'journal', label: 'Journal', anchor: 'journal-pizza' }]);
+  });
 });

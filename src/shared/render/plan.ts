@@ -73,10 +73,13 @@ export function silentSections(doc: IssueDoc): { id: string; label: string; anch
   const w = windowOf(doc);
   const out: { id: string; label: string; anchor: string }[] = [];
   for (const node of doc.nodes) {
-    const inWindow = node.items.map((id) => doc.items[id]).filter((item): item is Item => !!item && !outOfWindow(item, w));
-    if (!inWindow.length || !inWindow.every(heldOut)) continue;
-    const label = node.kind === 'promoted_item' ? String(inWindow[0]!.title ?? '').trim() || node.label : node.label;
-    out.push({ id: node.id, label, anchor: node.items[0]! });
+    // The anchor is an in-window item: the canvas draws no row for one the
+    // window left out, so a jump to it would go nowhere.
+    const inWindow = node.items.filter((id) => doc.items[id] && !outOfWindow(doc.items[id]!, w));
+    if (!inWindow.length || !inWindow.every((id) => heldOut(doc.items[id]!))) continue;
+    const first = inWindow[0]!;
+    const label = node.kind === 'promoted_item' ? String(doc.items[first]!.title ?? '').trim() || node.label : node.label;
+    out.push({ id: node.id, label, anchor: first });
   }
   return out;
 }
