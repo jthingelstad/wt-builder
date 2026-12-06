@@ -262,6 +262,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
       .then(() => requestAnimationFrame(() => goTo(itemId))),
     demote: (nodeId) => void runEdit(() => api.demote(id, nodeId)),
     setChannel: (itemId, channel, on) => void runEdit(() => api.setChannel(id, itemId, channel, on)),
+    setVisible: (itemId, visible) => void runEdit(() => api.setVisible(id, itemId, visible)),
     uploadPhoto: (itemId, file) => {
       const p = api.uploadPhoto(id, itemId, file);
       void run(() => p);

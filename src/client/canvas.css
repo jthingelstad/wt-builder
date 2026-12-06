@@ -416,6 +416,7 @@ a.link-domain:hover { color: var(--blue); }
 .held-strip .chan.email { color: var(--blue); }
 .held-strip .chan.none { color: var(--muted); }
 .held-strip .text {
+  cursor: pointer;
   color: var(--held);
   font-size: 13.5px;
   flex: 1;

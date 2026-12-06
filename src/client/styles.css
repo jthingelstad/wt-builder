@@ -274,6 +274,7 @@ a:hover { text-decoration: underline; }
 .review-box > span { flex: 1; }
 
 .panel-actions { display: flex; gap: 6px; margin-top: 18px; }
+.panel-actions-end { margin-left: auto; }
 
 /* ── the wand's candidates ────────────────────────────────────────────── */
 

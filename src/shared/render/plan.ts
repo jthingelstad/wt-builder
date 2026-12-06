@@ -62,6 +62,25 @@ export function heldOut(item: Item): boolean {
   return !CHANNELS.some((c) => item.channels[c]);
 }
 
+/**
+ * Sections that have items in the window and print none of them in any
+ * edition: every one hidden. Said at sending, because on WT356 a Hide pressed
+ * for Close took the promoted Throwing Wood post out of all three editions,
+ * and the issue went out without its lead (2026-12-06). A section the window
+ * emptied is not here; the canvas says that on its heading.
+ */
+export function silentSections(doc: IssueDoc): { id: string; label: string; anchor: string }[] {
+  const w = windowOf(doc);
+  const out: { id: string; label: string; anchor: string }[] = [];
+  for (const node of doc.nodes) {
+    const inWindow = node.items.map((id) => doc.items[id]).filter((item): item is Item => !!item && !outOfWindow(item, w));
+    if (!inWindow.length || !inWindow.every(heldOut)) continue;
+    const label = node.kind === 'promoted_item' ? String(inWindow[0]!.title ?? '').trim() || node.label : node.label;
+    out.push({ id: node.id, label, anchor: node.items[0]! });
+  }
+  return out;
+}
+
 /** Derived: at least one channel on, and inside the window. */
 export function isIncluded(item: Item, w: Window): boolean {
   return !heldOut(item) && !outOfWindow(item, w);

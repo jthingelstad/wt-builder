@@ -104,6 +104,7 @@ function asImported(item: Item): string | null {
 /** Provenance, fields, channels, and source synchronization for one item. */
 export function Inspector({ doc, itemId, run, onClose, onError, onBackToReview, writeOut, onWriteOut }: Props) {
   const item = doc.items[itemId];
+  const hidden = !!item && !CHANNELS.some((c) => item.channels[c]);
   if (!item) return null;
   // Out from here, or from anywhere: an edit's own write-back leaves the
   // item `syncing` until it answers.
@@ -511,20 +512,34 @@ export function Inspector({ doc, itemId, run, onClose, onError, onBackToReview, 
 
       <History issueId={id} itemId={itemId} doc={doc} />
 
+      {/* Close first, Hide at the far end and asked about: on WT356 a Hide
+          pressed for the Close beside it took the lead post out of every
+          edition minutes before the send (2026-12-06). A hidden item is shown
+          again from here, or from its strip on the canvas. */}
       <div class="panel-actions">
-        {!frozen && (
+        <button class="btn" onClick={onClose}>Close</button>
+        {!frozen && (hidden ? (
           <button
-            class="btn"
+            class="btn panel-actions-end"
+            title="Put this item back in every edition."
+            onClick={() => void run(() => api.setVisible(id, itemId, true))}
+          >
+            Show
+          </button>
+        ) : (
+          <button
+            class="btn panel-actions-end"
             title="Hide this item — every edition off. Nothing is deleted."
             onClick={async () => {
+              const name = String(item.title || item.commentary || item.body || 'this item').trim().split('\n')[0]!.slice(0, 80);
+              if (!confirm(`Hide "${name}" from the website, the email and the podcast? Nothing is deleted; Show puts it back.`)) return;
               await run(() => api.setVisible(id, itemId, false));
               onClose();
             }}
           >
-            Hide
+            Hide…
           </button>
-        )}
-        <button class="btn" onClick={onClose}>Close</button>
+        ))}
       </div>
     </aside>
   );
