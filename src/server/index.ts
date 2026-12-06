@@ -1055,9 +1055,14 @@ const routes: Route[] = [
 
   [/^\/api\/issues\/([^/]+)\/nodes\/([^/]+)$/, 'DELETE', async (_ctx, [id, nodeId]) => {
     const doc = requireIssue(id!);
-    const label = doc.nodes.find((n) => n.id === nodeId)?.label ?? nodeId;
+    const node = doc.nodes.find((n) => n.id === nodeId);
+    const label = node?.label ?? nodeId;
+    // The links and posts it held go to held-out with it; named, so the Send
+    // view can say they left (Codex on #25).
+    const items = (node?.items ?? []).filter((i) => doc.items[i]?.authorship === 'syndicated');
     return saved(issues.removeSection(doc, nodeId!), [{
-      kind: 'structure', anchor: nodeId, summary: `Removed section — ${label}`, data: { action: 'remove-section' },
+      kind: 'structure', anchor: nodeId, summary: `Removed section — ${label}`,
+      data: { action: 'remove-section', label, items },
     }]);
   }],
 

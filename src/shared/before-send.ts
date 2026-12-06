@@ -8,7 +8,8 @@
  *
  * Two kinds of line, each pointing at an item:
  *   - something taken out in the last hour and still out: hidden from every
- *     edition, left out of one, or held out;
+ *     edition, left out of one, held out, or a section removed with the
+ *     links and posts it held;
  *   - an edit that has not reached its source: a write that failed, or one
  *     in conflict. The editions carry the edit; the blog post or bookmark
  *     does not, and the archive reads those.
@@ -23,6 +24,12 @@ export interface BeforeSend {
   anchor: string;
   name: string;
   what: string;
+  /**
+   * The canvas draws a row for it, so the line can take Jamie there. A
+   * held-out item and a removed section have none (Codex on #25): their
+   * line says how they come back instead.
+   */
+  jump: boolean;
 }
 
 /** How far back a taking-out counts as just now. */
@@ -53,29 +60,45 @@ export function beforeSending(doc: IssueDoc, events: IssueEvent[], now = Date.no
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   for (const e of recent) {
     const id = e.anchor!;
+    const data = e.data ?? {};
+    // A section removed: the links and posts it held went to held-out with it.
+    if (e.kind === 'structure' && data.action === 'remove-section' && Array.isArray(data.items)) {
+      if (seen.has(id) || doc.nodes.some((n) => n.id === id)) continue;
+      const gone = (data.items as string[]).filter((i) => orphans.has(i) && doc.items[i] && !outOfWindow(doc.items[i]!, w));
+      seen.add(id);
+      for (const i of gone) seen.add(i);
+      if (!gone.length) continue;
+      lines.push({
+        anchor: id, jump: false, name: String(data.label ?? id),
+        what: `section removed with ${gone.length} ${gone.length === 1 ? 'item' : 'items'}, ${ago(e.at, now)}; adding the section again brings ${gone.length === 1 ? 'it' : 'them'} back`,
+      });
+      continue;
+    }
     const item = doc.items[id];
     if (!item || seen.has(id) || outOfWindow(item, w)) continue;
-    const data = e.data ?? {};
     let what = '';
+    let jump = true;
     if (e.kind === 'channels' && data.visible === false && heldOut(item)) {
       what = 'hidden from every edition';
     } else if (e.kind === 'channels' && data.on === false && typeof data.channel === 'string'
       && !item.channels[data.channel as (typeof CHANNELS)[number]] && !heldOut(item)) {
       what = `left out of the ${data.channel} edition`;
     } else if (e.kind === 'structure' && data.action === 'hold-out' && orphans.has(id)) {
-      what = 'held out';
+      // Not on the canvas: it comes back from its source.
+      jump = false;
+      what = item.source === 'Pinboard' ? 'held out; take _exclude off the bookmark to put it back' : 'held out';
     }
     if (!what) continue;
     seen.add(id);
-    lines.push({ anchor: id, name: itemLabel(item, id), what: `${what}, ${ago(e.at, now)}` });
+    lines.push({ anchor: id, jump, name: itemLabel(item, id), what: `${what}, ${ago(e.at, now)}` });
   }
 
   for (const [id, item] of Object.entries(doc.items)) {
     if (seen.has(id) || orphans.has(id) || outOfWindow(item, w)) continue;
     if (item.sync_state === 'failed') {
-      lines.push({ anchor: id, name: itemLabel(item, id), what: `not written to ${item.source}; Retry in the inspector` });
+      lines.push({ anchor: id, jump: true, name: itemLabel(item, id), what: `not written to ${item.source}; Retry in the inspector` });
     } else if (item.sync_state === 'conflict') {
-      lines.push({ anchor: id, name: itemLabel(item, id), what: `in conflict with ${item.source}; Keep mine or Take theirs` });
+      lines.push({ anchor: id, jump: true, name: itemLabel(item, id), what: `in conflict with ${item.source}; Keep mine or Take theirs` });
     }
   }
   return lines;

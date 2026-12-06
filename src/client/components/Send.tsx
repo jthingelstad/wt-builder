@@ -543,7 +543,9 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
               {changed.map((c, i) => (
                 <span key={c.anchor}>
                   {i > 0 && '; '}
-                  <button class="send-jump" title="Go to it in the editor" onClick={() => onJump(c.anchor)}>{c.name}</button>
+                  {c.jump
+                    ? <button class="send-jump" title="Go to it in the editor" onClick={() => onJump(c.anchor)}>{c.name}</button>
+                    : <strong>{c.name}</strong>}
                   {' '}({c.what})
                 </span>
               ))}
