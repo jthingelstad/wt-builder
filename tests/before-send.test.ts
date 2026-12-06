@@ -84,6 +84,22 @@ describe('beforeSending', () => {
     expect(beforeSending(back, [gone], NOW)).toEqual([]);
   });
 
+  it('names an item whose last edition was switched off on its own as hidden (Codex on #25)', () => {
+    const doc = settled();
+    doc.items['journal-boat']!.channels = { ...OFF };
+    const lines = beforeSending(doc, [event(1, { anchor: 'journal-boat', data: { channel: 'website', on: false } })], NOW);
+    expect(lines.map((l) => l.what)).toEqual(['hidden from every edition, 1 min ago']);
+  });
+
+  it('keeps a failed write on the line of an item just left out (Codex on #25)', () => {
+    const doc = settled();
+    doc.items['briefly-forge']!.sync_state = 'failed';
+    doc.items['briefly-forge']!.channels.audio = false;
+    const lines = beforeSending(doc, [event(2, { anchor: 'briefly-forge', data: { channel: 'audio', on: false } })], NOW);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.what).toBe('left out of the audio edition, 2 min ago; not written to Pinboard; Retry in the inspector');
+  });
+
   it('names an edit that has not reached its source', () => {
     const doc = settled();
     doc.items['briefly-forge']!.sync_state = 'failed';
