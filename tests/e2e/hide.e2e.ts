@@ -56,7 +56,7 @@ test('the Send view names a section that prints nothing', async ({ page }) => {
   row.doc.items['journal-long']!.channels = { website: false, email: false, audio: false };
   store.saveIssue(row.doc);
   await open(page, '/send');
-  const warn = page.locator('.send-warn[role="alert"]');
+  const warn = page.locator('.send-checks[role="alert"]');
   await expect(warn).toContainText('Prints nothing, every item hidden');
   await expect(warn.getByRole('button', { name: 'Minnesota Technology Council' })).toBeVisible();
 });
@@ -68,7 +68,7 @@ test('a jump from the Send view leaves the Audio lens for a row it can show', as
   await open(page);
   await page.locator('.segment').getByRole('button', { name: 'Audio' }).click();
   await page.getByRole('button', { name: 'Publish' }).click();
-  await page.locator('.send-warn[role="alert"]').getByRole('button', { name: 'Minnesota Technology Council' }).click();
+  await page.locator('.send-checks[role="alert"]').getByRole('button', { name: 'Minnesota Technology Council' }).click();
   await expect(page.locator('.segment').getByRole('button', { name: 'Website' })).toHaveClass(/\bon\b/);
   const strip = page.locator('[data-anchor="journal-long"] .held-strip');
   await expect(strip.getByRole('button', { name: 'Show' })).toBeInViewport();

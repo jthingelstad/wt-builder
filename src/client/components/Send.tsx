@@ -19,6 +19,8 @@ import type { Destination, IssueDoc, ScriptReview, SendState, SentRecord, Verifi
 import { isOut, lastSent, recordedAudioUrl } from '../../shared/sends.ts';
 import { audioScript } from '../../shared/render/audio.ts';
 import { silentSections } from '../../shared/render/plan.ts';
+import { beforeSending } from '../../shared/before-send.ts';
+import type { IssueEvent } from '../../shared/events.ts';
 import { linkFindings } from '../../shared/link-findings.ts';
 import { deliverabilityFindings } from '../../shared/deliverability.ts';
 import { openChecks } from '../../shared/hints.ts';
@@ -204,6 +206,14 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
 
   const id = doc.issue.id;
   const stateOf = (key: Destination) => doc.sends?.[key]?.status ?? 'none';
+  // The log, for what was taken out in the last hour (beforeSending). Read
+  // again whenever the issue changes, so a Show or a Retry clears its line.
+  const [events, setEvents] = useState<IssueEvent[]>([]);
+  useEffect(() => {
+    let live = true;
+    api.events(id).then((r) => { if (live) setEvents(r.events); }).catch(() => {});
+    return () => { live = false; };
+  }, [id, doc]);
   // What the blockers ask: has the leg gone out? Once it has ever sent it
   // has, and a failed re-send since does not undo that — the server derives
   // published the same way (recordSend).
@@ -297,6 +307,7 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
   const deadLinks = links.unaccepted;
   const checks = openChecks(doc);
   const silent = silentSections(doc);
+  const changed = beforeSending(doc, events);
   // Put to bed or a pre-Builder record, nothing can be acted on.
   const frozen = Boolean(doc.issue.put_to_bed_at || doc.issue.imported);
   const checklist = readiness?.units ?? [];
@@ -431,7 +442,10 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
     if (!rest.length) return;
     const leftOut = emailLocked && stateOf('buttondown') !== 'sent' ? emailLeftOut : '';
     const silentNote = silent.length ? ` Nothing prints from ${silent.map((s) => `"${s.label}"`).join(', ')}: every item in it is hidden.` : '';
-    if (!confirm(`Send ${legNames(rest)} for WT${doc.issue.number}, in that order?${leftOut}${silentNote}`)) return;
+    const changedNote = changed.length
+      ? `\n\nBefore it goes:\n${changed.map((c) => `• ${c.name}: ${c.what}`).join('\n')}`
+      : '';
+    if (!confirm(`Send ${legNames(rest)} for WT${doc.issue.number}, in that order?${leftOut}${silentNote}${changedNote}`)) return;
     cancelled.current = false;
     for (const key of rest) {
       if (cancelled.current || (await send(key)) === 'failed') return;
@@ -517,6 +531,23 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
                 </span>
               ))}
               . Show it from its strip on the page, if that was not meant.
+            </span>
+          </div>
+        )}
+
+        {!frozen && changed.length > 0 && (
+          <div class="send-warn send-before" role="alert" data-testid="before-send">
+            <CircleAlert />
+            <span>
+              Before it goes:{' '}
+              {changed.map((c, i) => (
+                <span key={c.anchor}>
+                  {i > 0 && '; '}
+                  <button class="send-jump" title="Go to it in the editor" onClick={() => onJump(c.anchor)}>{c.name}</button>
+                  {' '}({c.what})
+                </span>
+              ))}
+              .
             </span>
           </div>
         )}

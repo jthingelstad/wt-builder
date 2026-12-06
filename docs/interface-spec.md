@@ -563,7 +563,7 @@ lands. Not when it opens under the Send view or is uncovered from it, and
 not once any leg has been sent or is out: a bulk run's legs must render the
 same issue (Batch 6 review, B1). Re-scan stays available. The automatic
 scan adds and refreshes but drops nothing the window no longer admits
-(`?keep_outside=1`). When a date or window change leaves syndicated items
+(`keep_outside` in the request). When a date or window change leaves syndicated items
 outside it, an amber note on the card (and under the window chips in Edit)
 says how many, that the next Re-scan takes them out for good, and the chip
 that keeps them, with a **Use N days** button in Edit; a Re-scan Jamie
@@ -1052,7 +1052,12 @@ the page, its heading faded with `NOTHING HERE PRINTS`, instead of vanishing wit
 back in it. A hidden item's strip reads **Show** and puts it back everywhere; an item held
 out of one edition reads **Add here too**. Its text opens the Inspector. The Send view
 names, above the link checks and in Send all's confirm, any section that prints nothing in
-every edition (`silentSections`). An item
+every edition (`silentSections`). Above it, **Before it goes:** (`beforeSending`,
+`src/shared/before-send.ts`, 2026-12-06) names each item hidden, left out of an
+edition or held out in the last hour and still out, and each edit that has not reached
+its source (a failed write, a conflict), each a jump to the item; Send all's confirm
+lists the same lines. On WT356 a Hide and a failed Pinboard write both went out unseen
+and every leg was sent again. An item
 with exactly one channel on is an **edition-only item** and says so
 (`EMAIL ONLY`, blue). The Inspector's APPEARS IN shows each channel. (The Source
 lens surfaced the same state as `W E A` chips until it was removed, 2026-10-11.)

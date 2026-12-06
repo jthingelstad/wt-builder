@@ -202,7 +202,7 @@ export const api = {
 
   /** keepOutside: the scan opening a draft runs, which drops nothing the window left. */
   sweep: (id: string, keepOutside = false) =>
-    post(`/issues/${id}/sweep${keepOutside ? '?keep_outside=1' : ''}`) as Promise<IssueResponse & { report: {
+    post(`/issues/${id}/sweep`, keepOutside ? { keep_outside: true } : {}) as Promise<IssueResponse & { report: {
       added: number; skipped: number;
       refreshed: number; gone: number; conflicts: number;
       window: { from: string; to: string };
