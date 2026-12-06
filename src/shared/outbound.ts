@@ -93,7 +93,11 @@ export function taggedUrl(url: string, issueNumber: number, medium: Medium): str
 /** A placeholder no edition contains, for text already handled. */
 const HOLD = '\u0000';
 
-const FENCE = /^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$/gm;
+/**
+ * Fenced code, inside a quote or a list too: the fence may follow indentation
+ * and `>` markers, and closes with the same kind of fence (Codex on #22).
+ */
+const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:>[ \t]?)*[ \t]*\2[ \t]*$/gm;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 const ANCHOR = /<a\b[^>]*>[\s\S]*?<\/a>/gi;
 const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
@@ -219,8 +223,10 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     // A destination no pass above recognised (`](…` or `<…`) is left as it
     // is: an <a> inside one breaks the link it belongs to.
     if (all.slice(at - 2, at) === '](' || all[at - 1] === '<') return url;
-    // Sentence punctuation after a bare URL is the sentence's, not the URL's.
-    const trail = /[.,;:!?*]+$/.exec(url)?.[0] ?? '';
+    // Sentence punctuation after a bare URL is the sentence's, not the URL's;
+    // so is the closing "_" of `_https://…_` (Codex on #22). An underscore
+    // ends a URL only when one opened before it.
+    const trail = (all[at - 1] === '_' ? /[.,;:!?*_]+$/ : /[.,;:!?*]+$/).exec(url)?.[0] ?? '';
     const bare = url.slice(0, url.length - trail.length);
     // Inside HTML the email rendered already (a Quote, Membership, a Thingy
     // echo), "&" is written "&amp;": the URL is the decoded one, and the
