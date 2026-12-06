@@ -722,6 +722,7 @@ Block types, in the Website lens:
 | Link title | 19px/700/1.35 in `#1a5fb4` + mono domain `#b0aeaa` |
 | Journal date | 17px/700, `margin: 22px 0 10px`. **Weekday only** — "Saturday" |
 | Journal entry | linked time (`10:54 AM`) — em dash `#9a9a9a` — editable body, all inline at 16.5px/1.7 |
+| YouTube line | *Since 2026-12-06:* a paragraph that is only a YouTube video's address, in any body or commentary, shows at rest as the video's still at column width, radius 6px, with a `▶ YouTube video` label (14px/600 white on 75% black) bottom-left, linked to the video in a new tab; editing shows the URL. The editions embed it (`docs/rendering-contracts.md`, *YouTube videos*) |
 | Briefly | description → **linked title** (bold `#1a5fb4`), arrow in `#9a9a9a`, inline |
 | Haiku | 18px/700/1.85, `white-space: pre-line` |
 | Byline chip | `#faefe8` pill, 5px terracotta dot, "By Thingy" 11.5px/600 `#b35c2e` |

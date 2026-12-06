@@ -209,7 +209,7 @@ export function renderEmail(doc: IssueDoc, { tagged = true }: { tagged?: boolean
   }
   // An issue with no intro still offers the other ways, up top.
   if (!ways) sections.unshift(otherWaysLine(doc));
-  return finishEdition(doc, sections.join('\n\n---\n\n') + '\n\n' + openPixel(doc) + '\n', tagged ? 'email' : null);
+  return finishEdition(doc, sections.join('\n\n---\n\n') + '\n\n' + openPixel(doc) + '\n', 'email', tagged);
 }
 
 /**

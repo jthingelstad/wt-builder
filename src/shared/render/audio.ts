@@ -21,6 +21,7 @@ import { spokenLongDate, wallClock, weekday } from '../dates.ts';
 import { askThingyUrl, echoBlock } from '../echoes.ts';
 import { linkUrl } from '../links.ts';
 import { videoTags } from '../body.ts';
+import { youtubeBlock } from '../youtube.ts';
 import type { PlannedNode } from './plan.ts';
 import { bodyLines, isLinkSection, planEdition, postBlocks, quoteAttribution, quoteMarkdown, withRehostedImages } from './plan.ts';
 import { speakable } from './speech.ts';
@@ -206,6 +207,8 @@ interface Piece {
 }
 
 const LIST_MARK = /^\s*(?:([-*+])|(\d{1,9})[.)])\s+/;
+const VIDEO_CUE = 'There is a video here. You can watch it in the newsletter.';
+const VIDEOS_CUE = 'There are videos here. You can watch them in the newsletter.';
 const QUOTE_MARK = /^>\s?/;
 
 /**
@@ -230,6 +233,16 @@ export function prosePieces(body: string | undefined): Piece[] {
     const lines = block.split('\n');
     const first: Boundary = afterHeading ? 'lead' : 'paragraph';
     afterHeading = false;
+
+    // A YouTube video on its own line plays in the newsletter (youtube.ts).
+    // Said where it sits, so "here is what that looks like…" is not followed
+    // by silence (WT356); two together are said once.
+    if (youtubeBlock(block)) {
+      const last = out[out.length - 1];
+      if (last && last.text === VIDEO_CUE) last.text = VIDEOS_CUE;
+      else if (!last || last.text !== VIDEOS_CUE) out.push({ text: VIDEO_CUE, boundary: first });
+      continue;
+    }
 
     if (QUOTE_MARK.test(block)) {
       // The inside of a quote is prose too: a quoted list keeps its entries

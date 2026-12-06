@@ -9,6 +9,7 @@ import type { IssueDoc, IssueNode, Item } from '../types.ts';
 import { clockTime, shortDate, wallClock } from '../dates.ts';
 import type { VideoTag } from '../body.ts';
 import { splitBody, videoParts } from '../body.ts';
+import { youtubeBlock } from '../youtube.ts';
 import { echoBlocks } from '../echoes.ts';
 import { linkUrl } from '../links.ts';
 import type { PlannedItem, PlannedNode } from './plan.ts';
@@ -205,6 +206,8 @@ const INTERRUPTS_PROSE = /^\s*(?:>|[-*+]\s|1[.)]\s|#{1,6}\s|```|~~~)/;
 
 /** Prose and nothing else: the only kind of block a lead can be welded onto. */
 function plainProse(block: string): boolean {
+  // A video on its own line stays on its own line, where it embeds (youtube.ts).
+  if (youtubeBlock(block)) return false;
   const [first = '', ...rest] = block.split('\n');
   return !OPENS_STRUCTURE.test(first) && !rest.some((line) => INTERRUPTS_PROSE.test(line));
 }
@@ -409,5 +412,5 @@ export function renderWebsite(doc: IssueDoc, { tagged = true }: { tagged?: boole
   for (const planned of planEdition(doc, 'website')) {
     blocks.push(...nodeBlocks(planned, doc.issue.number));
   }
-  return finishEdition(doc, blocks.filter((b) => b.trim().length > 0).join('\n\n') + '\n', tagged ? 'web' : null);
+  return finishEdition(doc, blocks.filter((b) => b.trim().length > 0).join('\n\n') + '\n', 'website', tagged);
 }
