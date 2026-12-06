@@ -111,7 +111,9 @@ const measured = new Map<string, Measured>();
 export function measure(row: { id: string; updated_at: string; doc: IssueDoc }): Measured {
   const hit = measured.get(row.id);
   if (hit && hit.updated_at === row.updated_at) return hit;
-  const edition = renderWebsite(row.doc);
+  // Untagged: Stats counts links as written, and a tagged href would count
+  // one link twice, and as new in every issue (outbound.ts; Codex on #22).
+  const edition = renderWebsite(row.doc, { tagged: false });
   const m: Measured = {
     updated_at: row.updated_at,
     words: wordsIn(edition),
