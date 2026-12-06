@@ -98,8 +98,11 @@ const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 const ANCHOR = /<a\b[^>]*>[\s\S]*?<\/a>/gi;
 const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
 const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
-/** `](destination "title")`: a Markdown link's or image's target (one level of parentheses inside). */
-const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+"[^"]*")?)\)/g;
+/**
+ * `](destination "title")`: a Markdown link's or image's target (one level of
+ * parentheses inside), its title in any of CommonMark's three quotings.
+ */
+const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?)\)/g;
 const BARE = /https?:\/\/(?:[^\s<>()[\]"'`]|\([^\s<>()"'`]*\))+/g;
 /** `[label]: destination "title"`, a reference definition on a line of its own. */
 const REF_DEF = /^([ ]{0,3}\[([^\]]+)\]:[ \t]*)(<[^>\n]*>|\S+)([^\n]*)$/gm;
@@ -130,6 +133,32 @@ const decodeAttr = (v: string) => v.replace(/&amp;/g, '&');
 const encodeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /**
+ * An indented code block: lines of four spaces or a tab that open after a
+ * blank line, and the indented or blank lines that carry on from there.
+ * Held whole, so a command a reader copies keeps its URL (Codex on #22). A
+ * nested list's indented lines look the same and are held too; they lose
+ * their tags, never their words.
+ */
+function holdIndentedCode(text: string, hold: (s: string) => string): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  let inCode = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const indented = /^(?: {4}|\t)/.test(line);
+    const blank = !line.trim();
+    if (indented && (inCode || i === 0 || !lines[i - 1]!.trim())) {
+      inCode = true;
+      out.push(hold(line));
+    } else {
+      if (!blank) inCode = false;
+      out.push(line);
+    }
+  }
+  return out.join('\n');
+}
+
+/**
  * Every outbound link in an edition's text, tagged: Markdown links, HTML
  * `<a href>`, `<https://…>` autolinks, and bare URLs (the site's Markdown
  * and Buttondown both turn those into links). Image and video sources,
@@ -140,7 +169,7 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
   const held: string[] = [];
   const hold = (s: string) => `${HOLD}${held.push(s) - 1}${HOLD}`;
 
-  let out = text
+  let out = holdIndentedCode(text, hold)
     .replace(FENCE, hold)
     .replace(CODE_SPAN, hold)
     .replace(AUTOLINK, (_m, url: string) => hold(`<${tag(url)}>`))
@@ -184,7 +213,10 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
   // written: the site and Buttondown would otherwise print the tags as text.
   // It is an HTML <a>, not Markdown, because the email's frames (Thingy,
   // Membership, a Quote) are raw HTML where Markdown is not read.
-  out = out.replace(BARE, (url) => {
+  out = out.replace(BARE, (url, at: number, all: string) => {
+    // A destination no pass above recognised (`](…` or `<…`) is left as it
+    // is: an <a> inside one breaks the link it belongs to.
+    if (all.slice(at - 2, at) === '](' || all[at - 1] === '<') return url;
     // Sentence punctuation after a bare URL is the sentence's, not the URL's.
     const trail = /[.,;:!?*]+$/.exec(url)?.[0] ?? '';
     const bare = url.slice(0, url.length - trail.length);
