@@ -180,6 +180,16 @@ describe('tagOutboundLinks', () => {
     expect(out).not.toContain('<a ');
   });
 
+  it('keeps an image\u2019s alt text as written, a URL in it too', () => {
+    const img = '![https://example.com/alt](https://img.example/photo.jpg)';
+    expect(tag(img)).toBe(img);
+  });
+
+  it('leaves a Markdown destination spelled with character references as written', () => {
+    const link = '[Read](https://example.com/O&#39;Reilly)';
+    expect(tag(link)).toBe(link);
+  });
+
   it('leaves code the email already rendered to HTML alone', () => {
     for (const code of [
       '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',
