@@ -103,7 +103,9 @@ const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
  * parentheses inside), its title in any of CommonMark's three quotings.
  */
 const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?)\)/g;
-const BARE = /https?:\/\/(?:[^\s<>()[\]"'`]|\([^\s<>()"'`]*\))+/g;
+// A held placeholder (\u0000) ends a URL: in the email's pre-rendered HTML a
+// bare URL can run straight into a held </p> (Codex on #22).
+const BARE = /https?:\/\/(?:[^\s<>()[\]"'`\u0000]|\([^\s<>()"'`\u0000]*\))+/g;
 /** `[label]: destination "title"`, a reference definition on a line of its own. */
 const REF_DEF = /^([ ]{0,3}\[([^\]]+)\]:[ \t]*)(<[^>\n]*>|\S+)([^\n]*)$/gm;
 /** The labels images use by reference: `![alt][label]`, `![label][]`, `![label]`. */
@@ -220,8 +222,12 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     // Sentence punctuation after a bare URL is the sentence's, not the URL's.
     const trail = /[.,;:!?*]+$/.exec(url)?.[0] ?? '';
     const bare = url.slice(0, url.length - trail.length);
-    const tagged = tag(bare);
-    return (tagged === bare ? bare : hold(`<a href="${encodeAttr(tagged)}">${bare.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)) + trail;
+    // Inside HTML the email rendered already (a Quote, Membership, a Thingy
+    // echo), "&" is written "&amp;": the URL is the decoded one, and the
+    // anchor encodes it once (Codex on #22).
+    const decoded = decodeAttr(bare);
+    const tagged = tag(decoded);
+    return (tagged === decoded ? bare : hold(`<a href="${encodeAttr(tagged)}">${decoded.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)) + trail;
   });
 
   // A held link label can hold an earlier hold (an HTML tag, a code span),
