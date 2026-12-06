@@ -146,6 +146,13 @@ describe('tagOutboundLinks', () => {
     expect(tag('see https://example.com/a_b_')).toContain(`href="https://example.com/a_b_?`);
   });
 
+  it('leaves code the email already rendered to HTML alone', () => {
+    for (const code of [
+      '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',
+      '<pre><code>curl https://example.com/api\n</code></pre>',
+    ]) expect(tag(code, 'email')).toBe(code);
+  });
+
   it('never puts anything about a reader in a link', () => {
     const out = tag('[a](https://a.com) https://b.com <a href="https://c.com">c</a>', 'email');
     expect(out).not.toMatch(/subscriber|\{\{|email=/);

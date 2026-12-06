@@ -99,6 +99,8 @@ const HOLD = '\u0000';
  */
 const FENCE = /^([ \t]*(?:>[ \t]?)*[ \t]*)(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:>[ \t]?)*[ \t]*\2[ \t]*$/gm;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
+/** Code the email has already rendered to HTML (Membership, a Thingy echo): held whole (Codex on #22). */
+const HTML_CODE = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi;
 const ANCHOR = /<a\b[^>]*>[\s\S]*?<\/a>/gi;
 const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
 const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
@@ -175,7 +177,7 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
   const held: string[] = [];
   const hold = (s: string) => `${HOLD}${held.push(s) - 1}${HOLD}`;
 
-  let out = holdIndentedCode(text, hold)
+  let out = holdIndentedCode(text.replace(HTML_CODE, hold), hold)
     .replace(FENCE, hold)
     .replace(CODE_SPAN, hold)
     .replace(AUTOLINK, (_m, url: string) => hold(`<${tag(url)}>`))
