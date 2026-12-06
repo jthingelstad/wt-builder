@@ -216,11 +216,17 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     const end = close + m[0].length;
     const open = openOf(out, close);
     if (open > 0 && out[open - 1] === '!') {
-      marked += out.slice(last, close) + hold(m[0]);
+      // An image whole, its alt text too: words, never a link (Codex on #22).
+      const from = open - 1 >= last ? open - 1 : close;
+      marked += out.slice(last, from) + hold(out.slice(from, end));
     } else {
       const from = open >= last ? open : close;
       const label = open >= last ? out.slice(open, close) : '';
-      marked += out.slice(last, from) + hold(`${label}](${tag(m[1]!)}${m[2]})`);
+      // A destination spelled with character references (`O&#39;Reilly`) is
+      // left as written: tagging it would read the "#" as a fragment, and an
+      // untagged link loses only its tags (Codex on #22).
+      const dest = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(m[1]!) ? m[1]! : tag(m[1]!);
+      marked += out.slice(last, from) + hold(`${label}](${dest}${m[2]})`);
     }
     last = end;
   }
