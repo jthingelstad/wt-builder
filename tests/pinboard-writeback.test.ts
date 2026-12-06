@@ -67,6 +67,8 @@ describe('a failed compare-and-set read writes nothing', () => {
     expect(result.sync_state).toBe('failed');
     expect(result.error).toContain('could not read the bookmark first');
     expect(result.error).toContain('your edit is kept');
+    // Nothing reached Pinboard, so the service may try once more.
+    expect(result.unread).toBe(true);
     expect(adds()).toHaveLength(0);
   });
 });
