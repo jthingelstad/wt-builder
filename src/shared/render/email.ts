@@ -8,6 +8,7 @@
 import type { IssueDoc, Item } from '../types.ts';
 import { echoBlock } from '../echoes.ts';
 import { markdownInlineToSafeHtml, markdownToSafeHtml } from '../markdown.ts';
+import { mapYouTubeParagraphs, watchUrl } from '../youtube.ts';
 import { lastSent } from '../sends.ts';
 import type { Block } from './website.ts';
 import { THINGY_LABEL, THINGY_ROLE, THINGY_URL, byline, nodeBlocks, nodeHeading } from './website.ts';
@@ -47,7 +48,13 @@ export function thingyEmailFrame(inner: string[]): Block {
   ].join('\n');
 }
 
-const html = (markdown: string | undefined) => markdownToSafeHtml(postBlocks(markdown).join('\n\n'));
+/**
+ * Words the email frames itself (a Quote, Membership, Thingy's echoes),
+ * turned to HTML here, where Buttondown embeds nothing: a video on its own
+ * line becomes a link to it (youtube.ts; Codex on #24).
+ */
+const html = (markdown: string | undefined) => markdownToSafeHtml(
+  mapYouTubeParagraphs(postBlocks(markdown).join('\n\n'), (v) => `[Watch it on YouTube](${watchUrl(v)})`));
 
 /**
  * Words from the issue, made inert to Buttondown's template engine. The body

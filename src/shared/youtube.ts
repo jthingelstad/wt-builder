@@ -81,7 +81,9 @@ export function youtubeBlock(block: string): YouTubeVideo | null {
     const target = link[2]!.replace(/^https?:\/\//i, '');
     return label && target.startsWith(label) ? youtubeVideo(link[2]!) : null;
   }
-  return youtubeVideo(text.replace(/^<(.*)>$/, '$1'));
+  // A URL and nothing else: words after it are Jamie's, and stay (Codex on #24).
+  const bare = text.replace(/^<(.*)>$/, '$1');
+  return /\s/.test(bare) ? null : youtubeVideo(bare);
 }
 
 export function watchUrl(v: YouTubeVideo): string {
@@ -110,7 +112,8 @@ export function youtubeEmbed(v: YouTubeVideo, edition: EmbedEdition): string {
   return `${player}\n\n[Watch it on YouTube](${watchUrl(v)})`;
 }
 
-const FENCE = /^(?:```|~~~)/;
+/** A fence: three or more backticks or tildes, after up to three spaces. */
+const FENCE = /^ {0,3}(([`~])\2{2,})/;
 
 /**
  * Every paragraph of an edition that is a video, printed as the edition shows
@@ -124,7 +127,9 @@ export function withYouTubeEmbeds(text: string, edition: EmbedEdition): string {
 export function mapYouTubeParagraphs(text: string, print: (v: YouTubeVideo) => string): string {
   const out: string[] = [];
   let para: string[] = [];
-  let fenced = false;
+  // The fence that opened the code we are in: only the same character, at
+  // least as long, closes it (Codex on #24).
+  let fenced = '';
   const flush = () => {
     if (!para.length) return;
     const video = para.length === 1 ? youtubeBlock(para[0]!) : null;
@@ -132,9 +137,10 @@ export function mapYouTubeParagraphs(text: string, print: (v: YouTubeVideo) => s
     para = [];
   };
   for (const line of text.split('\n')) {
-    if (FENCE.test(line.trim())) {
+    const fence = FENCE.exec(line)?.[1];
+    if (fence && (!fenced || (fence[0] === fenced[0] && fence.length >= fenced.length && !line.trim().slice(fence.length).trim()))) {
       flush();
-      fenced = !fenced;
+      fenced = fenced ? '' : fence;
       out.push(line);
       continue;
     }

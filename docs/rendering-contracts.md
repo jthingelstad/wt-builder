@@ -89,7 +89,9 @@ outbound tags (which never touch YouTube).
   `<div class="video-embed">`; then `[Watch it on YouTube](watch URL)`, for
   feed readers and the text copies, which drop the frame.
 - **Email:** the watch URL alone on its line, which Buttondown turns into its
-  own embed.
+  own embed. Inside the email's own HTML frames (a Quote's commentary,
+  Membership, Thingy's echoes), where Buttondown embeds nothing, a
+  "Watch it on YouTube" link to it.
 - **Podcast:** "There is a video here. You can watch it in the newsletter."
   where it sits; two or more together are said once ("There are videos
   here…"). The address is never read aloud.
