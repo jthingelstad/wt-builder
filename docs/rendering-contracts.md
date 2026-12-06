@@ -72,6 +72,32 @@ as written. The rules and their reasons are in `src/shared/outbound.ts`; the
 deliverability checks read the untagged email (`renderEmail(doc, { tagged:
 false })`), since they trace each link back to its item.
 
+## YouTube videos
+
+A YouTube video on a line of its own is an embed (Jamie, 2026-12-06, after
+WT356 carried two bare URLs so Buttondown would embed them). The line is the
+video's address and nothing else: a bare URL in any of YouTube's forms
+(`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`, with `t=` or
+`start=` kept), the same in `<…>`, Micro.blog's autolink of one (it stores a
+bare URL as `[www.youtube.com/watch](…)`), or a YouTube `<iframe>`. A link with
+Jamie's own words (`[Watch the talk](…)`) stays a link. It works in any
+Markdown body or commentary, because it runs in `finishEdition`, before the
+outbound tags (which never touch YouTube).
+
+- **Website:** the player from youtube-nocookie.com (no cookie until it plays),
+  lazy, the column's width at 16:9 by inline style, inside
+  `<div class="video-embed">`; then `[Watch it on YouTube](watch URL)`, for
+  feed readers and the text copies, which drop the frame.
+- **Email:** the watch URL alone on its line, which Buttondown turns into its
+  own embed.
+- **Podcast:** "There is a video here. You can watch it in the newsletter."
+  where it sits; two or more together are said once ("There are videos
+  here…"). The address is never read aloud.
+- **Canvas:** the video's frame (YouTube's `hqdefault` still) with "▶ YouTube
+  video", linked to the video; the source stays the URL.
+
+The rules are in `src/shared/youtube.ts`.
+
 ## Briefly
 
 Website and Buttondown:

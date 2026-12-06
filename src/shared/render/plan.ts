@@ -7,6 +7,7 @@
 
 import type { Medium } from '../outbound.ts';
 import { tagOutboundLinks } from '../outbound.ts';
+import { withYouTubeEmbeds } from '../youtube.ts';
 import type { Channel, IssueDoc, IssueNode, Item } from '../types.ts';
 import { CHANNELS, inChannel } from '../types.ts';
 import { type Window, inWindow, issueWindow, wallClock, weekday } from '../dates.ts';
@@ -310,12 +311,14 @@ export function withPlainImages(text: string): string {
 
 /**
  * What every edition does to its text on the way out: the CDN copies, the
- * plain tags, and the issue's tags on every outbound link (outbound.ts).
+ * plain tags, a YouTube video on a line of its own as the edition shows one
+ * (youtube.ts), and the issue's tags on every outbound link (outbound.ts).
  */
-export function finishEdition(doc: IssueDoc, text: string, medium: Medium | null): string {
-  const finished = withPlainImages(withRehostedImages(doc, text));
-  // null: the edition as written, for checks that trace a link back to its item.
-  return medium ? tagOutboundLinks(finished, doc.issue.number, medium) : finished;
+export function finishEdition(doc: IssueDoc, text: string, edition: 'website' | 'email', tagged = true): string {
+  const finished = withYouTubeEmbeds(withPlainImages(withRehostedImages(doc, text)), edition);
+  // Untagged: the edition as written, for checks that trace a link back to its item.
+  const medium: Medium = edition === 'email' ? 'email' : 'web';
+  return tagged ? tagOutboundLinks(finished, doc.issue.number, medium) : finished;
 }
 
 /** Collapse a body to a single line for spoken output. */

@@ -827,6 +827,30 @@ span[contenteditable]:focus {
 }
 .post-video-email p { margin: -6px 0 15px; }
 
+/* A YouTube video on its own line (youtube.ts): its frame, linked to the
+   video, the way the website and Buttondown will show a player. */
+.yt-card {
+  position: relative;
+  display: block;
+  margin: 0 0 15px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000;
+  text-decoration: none;
+}
+.yt-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0.85; }
+.yt-card span {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* ── the editorial margin ─────────────────────────────────────────────── */
 
 /*

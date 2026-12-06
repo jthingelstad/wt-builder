@@ -15,6 +15,7 @@
 
 import MarkdownIt from 'markdown-it';
 import { MD_DEST } from './links.ts';
+import { mapYouTubeParagraphs, thumbnailUrl, watchUrl } from './youtube.ts';
 
 function escapeHtml(value: string): string {
   return value
@@ -51,7 +52,7 @@ function sanitizedImage(src: string, alt = '', tag = ''): string {
   return `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${dimensions}>`;
 }
 
-function protectRichElements(source: string): { text: string; tokens: string[] } {
+function protectRichElements(source: string, videos = false): { text: string; tokens: string[] } {
   const tokens: string[] = [];
   const keep = (html: string) => {
     const token = `\uE000${tokens.length}\uE001`;
@@ -59,7 +60,14 @@ function protectRichElements(source: string): { text: string; tokens: string[] }
     return token;
   };
 
-  let text = source.replace(/<video\b[^>]*>(?:[\s\S]*?<\/video>)?/gi, (tag) => {
+  // The canvas shows a video on its own line as the video's frame, not its
+  // address (youtube.ts); the editions print it their own way.
+  let text = videos
+    ? mapYouTubeParagraphs(source, (v) => keep(
+      `<a class="yt-card" href="${escapeHtml(watchUrl(v))}" target="_blank" rel="noreferrer">` +
+      `<img src="${escapeHtml(thumbnailUrl(v))}" alt=""><span>\u25B6 YouTube video</span></a>`))
+    : source;
+  text = text.replace(/<video\b[^>]*>(?:[\s\S]*?<\/video>)?/gi, (tag) => {
     const src = safeUrl(attribute(tag, 'src') ?? '', true);
     if (!src) return escapeHtml(tag);
     const poster = safeUrl(attribute(tag, 'poster') ?? '', true);
@@ -108,8 +116,13 @@ export function markdownInlineToSafeHtml(source: string): string {
   return restore(md.renderInline(text), tokens);
 }
 
-export function markdownToSafeHtml(source: string): string {
-  const { text, tokens } = protectRichElements(String(source ?? '').replace(/\r\n/g, '\n'));
+export interface SafeHtmlOptions {
+  /** Show a YouTube video on its own line as its frame (the canvas). */
+  videos?: boolean;
+}
+
+export function markdownToSafeHtml(source: string, { videos = false }: SafeHtmlOptions = {}): string {
+  const { text, tokens } = protectRichElements(String(source ?? '').replace(/\r\n/g, '\n'), videos);
   const html = md.render(text)
     // Between block tags only: the newlines markdown-it writes for source
     // readability would show as blank lines in a pre-wrap container.

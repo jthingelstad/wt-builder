@@ -23,9 +23,13 @@ import { MEMBER_THANKS, PREMIUM_CONDITION } from '../../shared/render/email.ts';
 import type { VideoTag } from '../../shared/body.ts';
 import { imagesWithoutAlt, rejoinBody, splitBody, withImageAlts } from '../../shared/body.ts';
 import { markdownInlineToSafeHtml, markdownToSafeHtml } from '../../shared/markdown.ts';
+
 import { ImagePlus, Plus, Spinner, Trash } from '../icons.tsx';
 import { Editable, Rail, RichEditable, Row, Wand, itemRail, sectionRail } from './Row.tsx';
 import { linkUrl } from '../../shared/links.ts';
+
+/** Block text on the canvas: a video on its own line shows as one. */
+const canvasHtml = (source: string) => markdownToSafeHtml(source, { videos: true });
 
 /** The editions. A Source lens stood beside them until 2026-10-11, unused. */
 export type Lens = Channel;
@@ -761,7 +765,7 @@ function Block({ doc, node, item, itemId, lens, readOnly, act }: BlockProps) {
       tag="div" class="post-body" multiline readOnly={readOnly}
       value={item.body ?? ''}
       ph="Write something here…"
-      render={markdownToSafeHtml}
+      render={canvasHtml}
       onCommit={(text) => set({ body: text })}
     />
   );
@@ -828,7 +832,7 @@ function Block({ doc, node, item, itemId, lens, readOnly, act }: BlockProps) {
           <RichEditable
             tag="div" class="post-body pull-quote-line" multiline readOnly={readOnly}
             value={item.commentary ?? ''} ph="A line of yours about it (optional)"
-            render={markdownToSafeHtml} onCommit={(text) => set({ commentary: text })}
+            render={canvasHtml} onCommit={(text) => set({ commentary: text })}
           />
         </div>
       );
@@ -888,7 +892,7 @@ function Block({ doc, node, item, itemId, lens, readOnly, act }: BlockProps) {
             {/* Rendered at rest like everything else; it showed raw Markdown (2026-09-20). */}
             <RichEditable
               tag="div" class="post-body" multiline readOnly={readOnly} value={item.commentary ?? ''}
-              ph="Why this is worth reading…" render={markdownToSafeHtml}
+              ph="Why this is worth reading…" render={canvasHtml}
               onCommit={(text) => set({ commentary: text })}
             />
           </>
@@ -907,7 +911,7 @@ function Block({ doc, node, item, itemId, lens, readOnly, act }: BlockProps) {
             <RichEditable
               tag="div" multiline class="post-body" readOnly={readOnly}
               value={split.prose} ph="…"
-              render={markdownToSafeHtml}
+              render={canvasHtml}
               onCommit={(text) => set({ body: rejoinBody(text, split.tail) })}
             />
             {split.images.map((img) => (
@@ -939,7 +943,7 @@ function Block({ doc, node, item, itemId, lens, readOnly, act }: BlockProps) {
             <RichEditable
               tag="div" multiline class="post-body" readOnly={readOnly}
               value={split.prose} ph="…"
-              render={markdownToSafeHtml}
+              render={canvasHtml}
               onCommit={(text) => set({ body: rejoinBody(text, split.tail) })}
             />
             {split.images.map((img) => (
@@ -1419,7 +1423,7 @@ function Photo({
           Markdown, and a link in WT352's showed here as raw source. */}
       <RichEditable
         class="photo-caption" tag="div" multiline readOnly={readOnly}
-        value={media.caption ?? ''} ph="Caption…" render={markdownToSafeHtml}
+        value={media.caption ?? ''} ph="Caption…" render={canvasHtml}
         onCommit={(caption) => set({ media: { ...media, caption } })}
       />
       {meta && <div class="photo-meta">{meta}</div>}
