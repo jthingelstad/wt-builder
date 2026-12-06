@@ -57,7 +57,7 @@ something for flavour is not a dependency.
 |---|---|---|
 | Title and dek | Notable | Jamie, 2026-10-04: "Title and dek depend on Featured links for sure." The theme comes from the lead links. The dek's topic list also draws on Briefly and the Journal, but their topics are known from the link titles and posts as soon as they are in the issue, so they do not hold it up. |
 | Echoes | Notable, Journal | Jamie, 2026-10-04: "Just Notable and Journal is what I would have expected." The wand also reads Intro, Currently and Photo when they are there, but they do not hold it up. Only the empty-section pill can wait; an echo already drafted is its own pill. |
-| Haiku | Notable, Journal, Briefly | Jamie, 2026-10-04. The haiku distils the week's material. |
+| Haiku | Notable, Journal | Jamie, 2026-10-04. The haiku distils the week's material. Briefly waited too until 2026-12-06: Jamie overrode that wait in WT354, WT355 and WT356, because Briefly is what moves after the Haiku is written. The wand still reads it. |
 | Outro | Intro | Jamie, 2026-10-04. The outro answers the intro. |
 
 **No dependency, considered and rejected.**
