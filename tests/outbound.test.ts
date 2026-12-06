@@ -133,6 +133,19 @@ describe('tagOutboundLinks', () => {
       .toBe(`[visit](https://nnxyz.thingelstad.xyz/visit/?${TAGS}#floor=1&from=home)`);
   });
 
+  it('leaves fenced code alone inside a quote or a list', () => {
+    for (const code of [
+      '> ~~~\n> curl https://example.com/api\n> ~~~',
+      '- step\n\n  ```\n  curl https://example.com/api\n  ```',
+    ]) expect(tag(code)).toBe(code);
+  });
+
+  it('keeps an emphasis underscore outside the URL, and one that belongs to it inside', () => {
+    expect(tag('_https://example.com/post_ is it')).toBe(
+      `_<a href="https://example.com/post?${TAGS.replace(/&/g, '&amp;')}">https://example.com/post</a>_ is it`);
+    expect(tag('see https://example.com/a_b_')).toContain(`href="https://example.com/a_b_?`);
+  });
+
   it('never puts anything about a reader in a link', () => {
     const out = tag('[a](https://a.com) https://b.com <a href="https://c.com">c</a>', 'email');
     expect(out).not.toMatch(/subscriber|\{\{|email=/);
