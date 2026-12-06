@@ -1,0 +1,184 @@
+/**
+ * Outbound links say which issue sent the reader, and nothing about the reader.
+ *
+ * Every link an edition prints out of the newsletter carries the issue as
+ * `ref=weekly-thing-N`, and the same issue as UTM tags (Jamie, 2026-12-06:
+ * "a ref tag to outbound links using an issue tag like weekly-thing-356 …
+ * the UTM tags for the same. NEVER identifying the person, only referencing
+ * the issue"). Tinylytics reads `ref`; most other analytics read UTM.
+ *
+ *   ref=weekly-thing-356
+ *   utm_source=weekly-thing
+ *   utm_medium=web | email | podcast   (which edition the click came from)
+ *   utm_campaign=weekly-thing-356
+ *
+ * No value here is ever per reader: no Liquid, no subscriber field, no id.
+ * The tags are the same for everyone who got that edition of that issue.
+ *
+ * Applied on output only (finishEdition, the podcast's chapters), like the
+ * image rehost: items keep the URLs Jamie and the sources wrote, so the
+ * link check, "Linked before", write-back to Pinboard and Micro.blog, and
+ * the site's links.json (publish.ts reads items, not the edition) never see
+ * a tag. `canonicalUrl` drops `ref` and `utm_*`, so any copy of an edition
+ * that is read back still keys to the same link.
+ *
+ * Left alone:
+ * - The newsletter's own pages (weekly.thingelstad.com, thingy.thingelstad.com):
+ *   the archive, the members page, Ask Thingy. They are navigation inside the
+ *   newsletter, and carry refs of their own where one is wanted. And its own
+ *   files (files.thingelstad.com): the episode's MP3 counts no clicks.
+ * - YouTube: a video's URL on a line of its own is an embed, and Buttondown
+ *   only embeds the URL it recognises.
+ * - A signed URL (S3, CloudFront, Google Cloud): a parameter added after
+ *   signing breaks the signature.
+ * - Anything with Liquid in it: the template's own links (the membership
+ *   button), never Jamie's.
+ * - Images, video sources, and anything inside code.
+ */
+
+export type Medium = 'web' | 'email' | 'podcast';
+
+export function issueTag(issueNumber: number): string {
+  return `weekly-thing-${issueNumber}`;
+}
+
+const NEWSLETTER_HOSTS = new Set(['weekly.thingelstad.com', 'thingy.thingelstad.com', 'files.thingelstad.com']);
+const VIDEO_HOSTS = /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|youtu\.be)$/;
+const SIGNED = /^(?:x-amz-signature|x-amz-credential|signature|key-pair-id|x-goog-signature)$/i;
+/** What we set, and so what an older value of is dropped first: `ref` and every UTM tag. */
+const OURS = /^(?:ref|utm_[a-z_]*)$/i;
+
+/**
+ * The URL with the issue's tags, or the URL untouched when it is not one to
+ * tag. The original is kept byte for byte apart from the query: its path,
+ * its other parameters in their order, and its fragment, which goes back
+ * after the query (a `#…` written before a `?ref=` is how WT356's nnxyz
+ * link broke, and the URL API would also re-encode a path it did not need to).
+ */
+export function taggedUrl(url: string, issueNumber: number, medium: Medium): string {
+  if (!/^https?:\/\//i.test(url) || /\{[{%]/.test(url)) return url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  if (NEWSLETTER_HOSTS.has(host) || VIDEO_HOSTS.test(host)) return url;
+  if ([...parsed.searchParams.keys()].some((k) => SIGNED.test(k))) return url;
+
+  const hashAt = url.indexOf('#');
+  const fragment = hashAt >= 0 ? url.slice(hashAt) : '';
+  const beforeHash = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const queryAt = beforeHash.indexOf('?');
+  const base = queryAt >= 0 ? beforeHash.slice(0, queryAt) : beforeHash;
+  const query = queryAt >= 0 ? beforeHash.slice(queryAt + 1) : '';
+
+  const kept = query.split('&').filter((pair) => {
+    if (!pair) return false;
+    const name = pair.split('=')[0] ?? '';
+    let decoded = name;
+    try { decoded = decodeURIComponent(name); } catch { /* keep the raw name */ }
+    return !OURS.test(decoded);
+  });
+  const tag = issueTag(issueNumber);
+  const ours = [`ref=${tag}`, 'utm_source=weekly-thing', `utm_medium=${medium}`, `utm_campaign=${tag}`];
+  // A bare origin ("https://example.com") gets its root slash, as a browser would send it.
+  const path = /^https?:\/\/[^/]+$/i.test(base) ? `${base}/` : base;
+  return `${path}?${[...kept, ...ours].join('&')}${fragment}`;
+}
+
+// ── tagging a whole edition ──────────────────────────────────────────────
+
+/** A placeholder no edition contains, for text already handled. */
+const HOLD = '\u0000';
+
+const FENCE = /^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$/gm;
+const CODE_SPAN = /(`+)[\s\S]*?\1/g;
+const ANCHOR = /<a\b[^>]*>[\s\S]*?<\/a>/gi;
+const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
+const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
+/** `](destination "title")`: a Markdown link's or image's target (one level of parentheses inside). */
+const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+"[^"]*")?)\)/g;
+const BARE = /https?:\/\/(?:[^\s<>()[\]"'`]|\([^\s<>()"'`]*\))+/g;
+
+/**
+ * The `[` that opens the label a `]` at `close` ends, or -1. Counts nested
+ * brackets and skips escaped ones, so in `[![alt](img)](href)` the outer
+ * `]` finds the first `[`.
+ */
+function openOf(text: string, close: number): number {
+  let depth = 0;
+  for (let i = close; i >= 0; i--) {
+    const c = text[i];
+    if ((c === '[' || c === ']') && text[i - 1] === '\\') continue;
+    if (c === ']') depth++;
+    else if (c === '[') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+const decodeAttr = (v: string) => v.replace(/&amp;/g, '&');
+const encodeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+/**
+ * Every outbound link in an edition's text, tagged: Markdown links, HTML
+ * `<a href>`, `<https://…>` autolinks, and bare URLs (the site's Markdown
+ * and Buttondown both turn those into links). Image and video sources,
+ * other tags' attributes, and code are left as they are.
+ */
+export function tagOutboundLinks(text: string, issueNumber: number, medium: Medium): string {
+  const tag = (url: string) => taggedUrl(url, issueNumber, medium);
+  const held: string[] = [];
+  const hold = (s: string) => `${HOLD}${held.push(s) - 1}${HOLD}`;
+
+  let out = text
+    .replace(FENCE, hold)
+    .replace(CODE_SPAN, hold)
+    .replace(AUTOLINK, (_m, url: string) => hold(`<${tag(url)}>`))
+    // A whole <a>…</a> is held, so its words stay as written even when they are a URL.
+    .replace(ANCHOR, (a) => hold(a.replace(/(\shref\s*=\s*)(["'])(.*?)\2/i, (_a, pre: string, q: string, v: string) =>
+      `${pre}${q}${encodeAttr(tag(decodeAttr(v)))}${q}`)))
+    .replace(HTML_TAG, hold);
+
+  // Markdown links and images, left to right. A link's label is held with
+  // it, so a URL written as the label stays the words Jamie wrote; an
+  // image's target is held untouched.
+  let marked = '';
+  let last = 0;
+  for (const m of out.matchAll(MD_DEST)) {
+    const close = m.index!;
+    const end = close + m[0].length;
+    const open = openOf(out, close);
+    if (open > 0 && out[open - 1] === '!') {
+      marked += out.slice(last, close) + hold(m[0]);
+    } else {
+      const from = open >= last ? open : close;
+      const label = open >= last ? out.slice(open, close) : '';
+      marked += out.slice(last, from) + hold(`${label}](${tag(m[1]!)}${m[2]})`);
+    }
+    last = end;
+  }
+  out = marked + out.slice(last);
+
+  // A bare URL becomes a link to the tagged URL whose words are the URL as
+  // written: the site and Buttondown would otherwise print the tags as text.
+  // It is an HTML <a>, not Markdown, because the email's frames (Thingy,
+  // Membership, a Quote) are raw HTML where Markdown is not read.
+  out = out.replace(BARE, (url) => {
+    // Sentence punctuation after a bare URL is the sentence's, not the URL's.
+    const trail = /[.,;:!?*]+$/.exec(url)?.[0] ?? '';
+    const bare = url.slice(0, url.length - trail.length);
+    const tagged = tag(bare);
+    return (tagged === bare ? bare : hold(`<a href="${encodeAttr(tagged)}">${bare.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)) + trail;
+  });
+
+  // A held link label can hold an earlier hold (an HTML tag, a code span),
+  // so restore until none are left.
+  const restore = new RegExp(`${HOLD}(\\d+)${HOLD}`, 'g');
+  while (out.includes(HOLD)) out = out.replace(restore, (_m, i: string) => held[Number(i)]!);
+  return out;
+}

@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 
 import type { IssueDoc, Item } from '../src/shared/types.ts';
 import { allChannels } from '../src/shared/types.ts';
-import { renderWebsite } from '../src/shared/render/website.ts';
+import { renderWebsite as renderWebsiteTagged } from '../src/shared/render/website.ts';
+
+/** Structure, not the outbound link tags (tests/outbound.test.ts holds those). */
+const renderWebsite = (d: IssueDoc) => renderWebsiteTagged(d, { tagged: false });
 import { prosePieces, renderAudio } from '../src/shared/render/audio.ts';
 import { pronounce } from '../src/shared/render/speech.ts';
 import { speakable, isSilent } from '../src/shared/render/speech.ts';

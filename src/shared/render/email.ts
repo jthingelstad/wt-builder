@@ -190,7 +190,12 @@ export function otherWaysLine(doc: IssueDoc): string {
   return `_${read} · ${listen}_`;
 }
 
-export function renderEmail(doc: IssueDoc): string {
+/**
+ * The email edition. `tagged: false` leaves out the issue's outbound link
+ * tags (outbound.ts), for the deliverability checks: they trace each link
+ * back to the item that prints it, and a filter scores a tagged link the same.
+ */
+export function renderEmail(doc: IssueDoc, { tagged = true }: { tagged?: boolean } = {}): string {
   const sections: string[] = [];
   let ways = false;
   for (const planned of planEdition(doc, 'email')) {
@@ -204,7 +209,7 @@ export function renderEmail(doc: IssueDoc): string {
   }
   // An issue with no intro still offers the other ways, up top.
   if (!ways) sections.unshift(otherWaysLine(doc));
-  return finishEdition(doc, sections.join('\n\n---\n\n') + '\n\n' + openPixel(doc) + '\n');
+  return finishEdition(doc, sections.join('\n\n---\n\n') + '\n\n' + openPixel(doc) + '\n', tagged ? 'email' : null);
 }
 
 /**

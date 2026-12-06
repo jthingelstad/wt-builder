@@ -403,10 +403,11 @@ export function nodeBlocks(planned: PlannedNode, issueNumber?: number, edition: 
   return heading ? [heading, ...body] : body;
 }
 
-export function renderWebsite(doc: IssueDoc): string {
+/** The website edition; `tagged: false` leaves out the outbound link tags (outbound.ts). */
+export function renderWebsite(doc: IssueDoc, { tagged = true }: { tagged?: boolean } = {}): string {
   const blocks: Block[] = [`# ${doc.issue.title}`];
   for (const planned of planEdition(doc, 'website')) {
     blocks.push(...nodeBlocks(planned, doc.issue.number));
   }
-  return finishEdition(doc, blocks.filter((b) => b.trim().length > 0).join('\n\n') + '\n');
+  return finishEdition(doc, blocks.filter((b) => b.trim().length > 0).join('\n\n') + '\n', tagged ? 'web' : null);
 }

@@ -16,17 +16,17 @@ _[Read this issue online](https://weekly.thingelstad.com/archive/350/) · [Liste
 
 Beautiful evening with the sun coming down.
 
-_May 16, 2026 · [Cannon Lake, Warsaw, MN](https://www.openstreetmap.org/?mlat=44.25538&mlon=-93.35226#map=16/44.25538/-93.35226)_
+_May 16, 2026 · [Cannon Lake, Warsaw, MN](https://www.openstreetmap.org/?mlat=44.25538&mlon=-93.35226&ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350#map=16/44.25538/-93.35226)_
 
 ---
 
 ## Notable
 
-### [Create Your Own Currency With Flipcash](https://avc.xyz/create-your-own-currency-with-flipcash)
+### [Create Your Own Currency With Flipcash](https://avc.xyz/create-your-own-currency-with-flipcash?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)
 
 Community currencies remain an interesting design space.
 
-### [LLMs are functions, not brains.](https://james-pritchard.com/blog/llms-are-functions)
+### [LLMs are functions, not brains.](https://james-pritchard.com/blog/llms-are-functions?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)
 
 ---
 
@@ -40,13 +40,13 @@ I had my first official meeting of the Technology Advisory Council. I am looking
 
 ### Saturday
 
-[10:54 AM](https://www.thingelstad.com/2026/05/16/mazie-and-i-taking-the.html) — Mazie and I taking the boat out for the season. Beautiful day!
+[10:54 AM](https://www.thingelstad.com/2026/05/16/mazie-and-i-taking-the.html?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350) — Mazie and I taking the boat out for the season. Beautiful day!
 
-[5:25 PM](https://www.thingelstad.com/2026/05/16/first-visit-to-pleasant-grove.html) — First visit to Pleasant Grove Pizza Farm for 2026! Delicious pizza.
+[5:25 PM](https://www.thingelstad.com/2026/05/16/first-visit-to-pleasant-grove.html?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350) — First visit to Pleasant Grove Pizza Farm for 2026! Delicious pizza.
 
 ### Sunday
 
-[9:05 AM](https://www.thingelstad.com/2026/05/17/sunday-at-the-lake.html)
+[9:05 AM](https://www.thingelstad.com/2026/05/17/sunday-at-the-lake.html?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)
 
 - Dock in
 - Boat lift in
@@ -54,7 +54,7 @@ I had my first official meeting of the Technology Advisory Council. I am looking
 
 The lake is officially open.
 
-[10:15 PM](https://www.thingelstad.com/2026/05/17/fabulous-show-by-the-new.html) — Fabulous show by The New Standards at The Dakota tonight.
+[10:15 PM](https://www.thingelstad.com/2026/05/17/fabulous-show-by-the-new.html?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350) — Fabulous show by The New Standards at The Dakota tonight.
 
 <img src="https://www.thingelstad.com/uploads/2026/dakota.jpg" alt="The New Standards on stage at The Dakota">
 
@@ -62,11 +62,11 @@ The lake is officially open.
 
 ## Briefly
 
-Interesting project if you want to try running your own models. → **[forge: A framework for self-hosted LLM workflows](https://github.com/antoinezambelli/forge)**
+Interesting project if you want to try running your own models. → **[forge: A framework for self-hosted LLM workflows](https://github.com/antoinezambelli/forge?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)**
 
-A good demonstration of what token speed feels like. → **[tokenspeed \[demo\]: watch {​{ tokens\_per\_second }} fill a &lt;textarea&gt;](https://mikeveerman.github.io/tokenspeed)**
+A good demonstration of what token speed feels like. → **[tokenspeed \[demo\]: watch {​{ tokens\_per\_second }} fill a &lt;textarea&gt;](https://mikeveerman.github.io/tokenspeed?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)**
 
-This should be a built-in feature in Shortcuts. → **[Introducing Shortcuts Playground](https://www.macstories.net/stories/introducing-shortcuts-playground/)**
+This should be a built-in feature in Shortcuts. → **[Introducing Shortcuts Playground](https://www.macstories.net/stories/introducing-shortcuts-playground/?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-350)**
 
 ---
 
