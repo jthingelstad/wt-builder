@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Channel, EchoOption, IssueDoc, LinkedBefore } from '../../shared/types.ts';
 import { changeLabel, findProof, proofStillThere, type ProofSpot } from '../../shared/proof.ts';
 import { shortKicker, sourcesLabel } from '../../shared/dates.ts';
-import { windowOf } from '../../shared/render/plan.ts';
+import { leavingNotice, windowOf } from '../../shared/render/plan.ts';
 import { api, ApiError, writeBackMessage, type IssueResponse, type Readiness } from '../api.ts';
 import { ArrowLeft, Moon } from '../icons.tsx';
 import { isFrozen, Page, type Lens, type OrderProposal, type PageActions } from './Page.tsx';
@@ -318,9 +318,17 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
     },
   };
 
-  const sweep = () => {
+  // A Re-scan Jamie presses takes out what the window no longer admits, so
+  // it says what first. The scan an open runs drops nothing (keepOutside).
+  const sweep = (keepOutside = false) => {
+    const leaving = keepOutside ? null : leavingNotice(doc);
+    if (leaving) {
+      const shown = leaving.names.slice(0, 8).map((n) => `• ${n}`).join('\n');
+      const more = leaving.count > 8 ? `\n…and ${leaving.count - 8} more` : '';
+      if (!confirm(`${leaving.text}\n\n${shown}${more}\n\nRe-scan and take them out?`)) return;
+    }
     setSweeping(true);
-    api.sweep(id)
+    api.sweep(id, keepOutside)
       // Applied as it lands. It used to wait for a focused field to blur,
       // because replacing the doc reset the field being typed in; no field
       // is overwritten while focused now (Field.tsx, Editable,
@@ -345,7 +353,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
   useEffect(() => {
     if (doc.issue.status !== 'draft' || covered) return;
     if (Object.values(doc.sends ?? {}).some((s) => s && s.status !== 'none')) return;
-    sweep();
+    sweep(true);
   }, [id]); // once per issue open — not on every doc replacement, nor on uncovering
 
   // Escape closes the right rail before it does anything else. A field in it
@@ -625,7 +633,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
             onRemove={(nodeId) => void run(() => api.removeNode(id, nodeId))}
             onAdd={(spec) => void run(() => api.addNode(id, spec))}
             onReorder={(nodeId, before) => void run(() => api.addNode(id, { id: nodeId, before: before ?? undefined }))}
-            onSweep={sweep}
+            onSweep={() => sweep()}
             sweeping={sweeping}
           />
         )}

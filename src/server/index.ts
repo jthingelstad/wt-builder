@@ -834,7 +834,7 @@ const routes: Route[] = [
   // operation, so the server never accepts an unvalidated tree — and a stale
   // client copy can never clobber send states recorded since it was loaded.
 
-  [/^\/api\/issues\/([^/]+)\/sweep$/, 'POST', async (_ctx, [id]) => {
+  [/^\/api\/issues\/([^/]+)\/sweep$/, 'POST', async ({ url }, [id]) => {
     // A published issue's material is what was sent; a scan would change it
     // under the next re-send. The client offers Re-scan on drafts only.
     const current = requireIssue(id!);
@@ -849,7 +849,11 @@ const routes: Route[] = [
     if (fresh.issue.status !== 'draft') {
       throw new HttpError(409, `WT${fresh.issue.number} was published while it was scanned — the scan is dropped`);
     }
-    const { doc, report } = issues.applySweep(fresh, fetched);
+    // ?keep_outside=1: the scan opening a draft runs. It adds and refreshes,
+    // and leaves what the window no longer admits for a Re-scan Jamie
+    // presses, once the editor has said what would go.
+    const prune = url.searchParams.get('keep_outside') !== '1';
+    const { doc, report } = issues.applySweep(fresh, fetched, { prune });
     // A quiet re-scan logs nothing; an open re-scans every time and a page of
     // "0 in" lines would bury the log's signal. Quiet means nothing happened
     // — a drop, a move, or a hold-out is something happening, and a scan that

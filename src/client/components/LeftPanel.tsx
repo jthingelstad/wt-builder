@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import type { IssueDoc, IssueNode } from '../../shared/types.ts';
 import { isSaturday, shortKicker, spanLabel } from '../../shared/dates.ts';
-import { itemsInWindow, orderedNodes, outOfWindow, windowOf } from '../../shared/render/plan.ts';
+import { itemsInWindow, leavingNotice, orderedNodes, outOfWindow, windowOf, WINDOW_SPANS } from '../../shared/render/plan.ts';
 import { api } from '../api.ts';
 import { ArrowDown, ArrowUp, EyeOff, GripVertical, X } from '../icons.tsx';
 import { EventLog } from './EventLog.tsx';
@@ -32,7 +32,7 @@ interface Props {
   sweeping: boolean;
 }
 
-const SPANS = [7, 14, 21];
+const SPANS = WINDOW_SPANS;
 
 export function LeftPanel(props: Props) {
   const { doc } = props;
@@ -43,6 +43,7 @@ export function LeftPanel(props: Props) {
   const swept = Object.keys(doc.items).length;
   const inWindow = itemsInWindow(doc).length;
   const outside = swept - inWindow;
+  const leaving = leavingNotice(doc);
   // Put to bed (or a pre-Builder record), nothing here changes: no Edit, no
   // Share, and an outline that only navigates.
   const frozen = isFrozen(doc);
@@ -68,6 +69,7 @@ export function LeftPanel(props: Props) {
           <div class="meta-card">
             <div><span class="k">Publishes</span> {shortKicker(doc.issue.publication_date)}</div>
             <div><span class="k">Sources</span> {spanLabel(w)}</div>
+            {leaving && <div class="amber-note" data-testid="window-leaving">{leaving.text}</div>}
             <div class="quiet">
               {outside > 0
                 ? `${inWindow} items in that span · ${outside} scanned earlier now fall outside it.`
@@ -151,6 +153,7 @@ function MetaEditor({
   sweeping: boolean;
 }) {
   const w = windowOf(doc);
+  const leaving = leavingNotice(doc);
   const [snapped, setSnapped] = useState(false);
   // The date saves on change, the way a picker is used; its blur waits on
   // that save, as every other field's blur waits on its own. It resynced at
@@ -246,6 +249,16 @@ function MetaEditor({
           />
         </div>
         <div class="window-line">{spanLabel(w)}</div>
+        {leaving && (
+          <p class="amber-note" data-testid="window-leaving">
+            {leaving.text}
+            {leaving.keep && (
+              <> <button class="btn small" onClick={() => onSettings({ window_days: leaving.keep! })}>
+                Use {leaving.keep} days
+              </button></>
+            )}
+          </p>
+        )}
         <p class="quiet">
           Days back from the Friday the window closes. Everything bookmarked or
           posted inside it is on the page.

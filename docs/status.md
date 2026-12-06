@@ -674,6 +674,9 @@ finished, what is half-finished, and what has never run.
   skipped when the editor opens under the Send view (a link to
   `/<id>/send`), when it is uncovered from it, and once any leg has been
   sent or is out, so the legs of a run render the same issue (2026-09-28).
+  Since 2026-12-06 the automatic scan drops nothing the window no longer
+  admits; the editor names those items, and only a Re-scan Jamie presses
+  and confirms takes them out.
 - **Event log** (2026-08-30; the record since migration v6, 2026-10-11,
   `docs/event-log.md`) — every action on an issue is narrated to an
   append-only `events` table (its own table; the document rewrites wholesale

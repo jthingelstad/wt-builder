@@ -60,6 +60,64 @@ export function outOfWindow(item: Item, w: Window): boolean {
   return !inWindow(item.published_at, w);
 }
 
+/**
+ * An edit here that the source has not received yet — or, forked, never
+ * will. The window never drops such an item: dropping it would lose it.
+ */
+export const KEPT_OUTSIDE: ReadonlySet<string> = new Set(['local', 'syncing', 'failed', 'conflict', 'forked']);
+
+/**
+ * The items the next re-scan drops because the window no longer admits them
+ * (the server's pruneOutsideWindow drops exactly these). Said before it
+ * happens, because a date or window change dropped 45 items from WT355 and
+ * 14 from WT356 with nothing but a log line, nearly none of them in any
+ * other issue (editing review, 2026-12-06).
+ */
+export function leavingWindow(doc: IssueDoc, w: Window = windowOf(doc)): string[] {
+  return Object.entries(doc.items)
+    .filter(([, item]) => outOfWindow(item, w) && !KEPT_OUTSIDE.has(item.sync_state ?? ''))
+    .map(([id]) => id);
+}
+
+/** The window lengths the editor offers as chips. */
+export const WINDOW_SPANS = [7, 14, 21] as const;
+
+/**
+ * The shortest window, in days, that would keep every one of these items,
+ * rounded up to a chip when one does; null when none does: an item after
+ * the window's end is out whatever its length.
+ */
+export function windowKeeping(doc: IssueDoc, ids: string[]): number | null {
+  for (let days = doc.issue.window_days + 1; days <= 60; days++) {
+    const w = issueWindow(doc.issue.publication_date, days);
+    if (ids.every((id) => { const item = doc.items[id]; return !item || !outOfWindow(item, w); })) {
+      return WINDOW_SPANS.find((span) => span >= days) ?? days;
+    }
+  }
+  return null;
+}
+
+/**
+ * What the editor says about the items the window no longer admits: how
+ * many, which (by name, a few), and the window that would keep them. Null
+ * when nothing would leave.
+ */
+export function leavingNotice(doc: IssueDoc): { count: number; names: string[]; keep: number | null; text: string } | null {
+  const ids = leavingWindow(doc);
+  if (!ids.length) return null;
+  const names = ids.map((id) => {
+    const item = doc.items[id]!;
+    const text = String(item.title ?? item.commentary ?? item.body ?? id).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    return text.length > 50 ? `${text.slice(0, 49)}…` : text;
+  });
+  const keep = windowKeeping(doc, ids);
+  const one = ids.length === 1;
+  const text = `${ids.length} ${one ? 'item is' : 'items are'} outside this window and in no edition. `
+    + `The next Re-scan takes ${one ? 'it' : 'them'} out of the issue for good`
+    + (keep ? `; a ${keep}-day window keeps ${one ? 'it' : 'them'}.` : '.');
+  return { count: ids.length, names, keep, text };
+}
+
 /** No channel on — held out by the editorial act of exclusion. */
 export function heldOut(item: Item): boolean {
   return !CHANNELS.some((c) => item.channels[c]);

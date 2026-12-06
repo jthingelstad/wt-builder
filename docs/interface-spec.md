@@ -561,7 +561,14 @@ resting card, not only behind Edit. Opening a draft issue also re-scans
 automatically; the page renders immediately and the sweep lands when it
 lands. Not when it opens under the Send view or is uncovered from it, and
 not once any leg has been sent or is out: a bulk run's legs must render the
-same issue (Batch 6 review, B1). Re-scan stays available. **Log** opens the issue's event log as a sheet — every action on the
+same issue (Batch 6 review, B1). Re-scan stays available. The automatic
+scan adds and refreshes but drops nothing the window no longer admits
+(`?keep_outside=1`). When a date or window change leaves syndicated items
+outside it, an amber note on the card (and under the window chips in Edit)
+says how many, that the next Re-scan takes them out for good, and the chip
+that keeps them, with a **Use N days** button in Edit; a Re-scan Jamie
+presses then confirms, naming them (editing review, 2026-12-06: a date move
+dropped 45 items from WT355 and 14 from WT356 silently). **Log** opens the issue's event log as a sheet — every action on the
 issue, newest first: sweep arrivals, source refreshes, edits, outline
 changes, write-backs, sends. Rows are `time · kind chip · summary`. The log
 narrates; it never decides. *Revisited 2026-10-11* (`docs/event-log.md`): rows
