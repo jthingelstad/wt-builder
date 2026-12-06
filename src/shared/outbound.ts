@@ -101,6 +101,11 @@ const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g;
 /** `](destination "title")`: a Markdown link's or image's target (one level of parentheses inside). */
 const MD_DEST = /\]\(((?:[^()\s]|\([^()\s]*\))*)((?:\s+"[^"]*")?)\)/g;
 const BARE = /https?:\/\/(?:[^\s<>()[\]"'`]|\([^\s<>()"'`]*\))+/g;
+/** `[label]: destination "title"`, a reference definition on a line of its own. */
+const REF_DEF = /^([ ]{0,3}\[([^\]]+)\]:[ \t]*)(<[^>\n]*>|\S+)([^\n]*)$/gm;
+/** The labels images use by reference: `![alt][label]`, `![label][]`, `![label]`. */
+const IMAGE_REF = /!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()/g;
+const refLabel = (label: string) => label.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
  * The `[` that opens the label a `]` at `close` ends, or -1. Counts nested
@@ -143,6 +148,17 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     .replace(ANCHOR, (a) => hold(a.replace(/(\shref\s*=\s*)(["'])(.*?)\2/i, (_a, pre: string, q: string, v: string) =>
       `${pre}${q}${encodeAttr(tag(decodeAttr(v)))}${q}`)))
     .replace(HTML_TAG, hold);
+
+  // Reference definitions: the destination tagged, unless an image uses it,
+  // and the line held whole so the bare-URL pass cannot wrap it in an <a>,
+  // which would leave the definition unresolved (Codex on #22).
+  const imageLabels = new Set([...out.matchAll(IMAGE_REF)].map((m) => refLabel(m[2] || m[1]!)));
+  out = out.replace(REF_DEF, (line, lead: string, label: string, dest: string, rest: string) => {
+    if (imageLabels.has(refLabel(label))) return hold(line);
+    const angled = dest.startsWith('<');
+    const url = angled ? dest.slice(1, -1) : dest;
+    return hold(`${lead}${angled ? `<${tag(url)}>` : tag(url)}${rest}`);
+  });
 
   // Markdown links and images, left to right. A link's label is held with
   // it, so a URL written as the label stays the words Jamie wrote; an

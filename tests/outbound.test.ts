@@ -89,6 +89,14 @@ describe('tagOutboundLinks', () => {
     expect(tag('Watch:\n\nhttps://www.youtube.com/watch?v=ZWXcCeQ6DfU\n\nNext.')).toBe('Watch:\n\nhttps://www.youtube.com/watch?v=ZWXcCeQ6DfU\n\nNext.');
   });
 
+  it('tags a reference definition, and leaves one an image uses', () => {
+    expect(tag('Read [this][article].\n\n[article]: https://example.com/post "The post"'))
+      .toBe(`Read [this][article].\n\n[article]: https://example.com/post?${TAGS} "The post"`);
+    expect(tag('[a]\n\n[a]: <https://example.com/a>')).toBe(`[a]\n\n[a]: <https://example.com/a?${TAGS}>`);
+    const image = '![A frame][pic]\n\n[pic]: https://img.example/p.jpg';
+    expect(tag(image)).toBe(image);
+  });
+
   it('leaves code alone', () => {
     expect(tag('Run `curl https://a.com` now')).toBe('Run `curl https://a.com` now');
     expect(tag('```\nhttps://a.com\n```')).toBe('```\nhttps://a.com\n```');
