@@ -55,6 +55,23 @@ renders Markdown, so an escape there would print. Jamie's commentary and bodies 
 wrote and are never escaped. "Styling the `<textarea>` element" once turned
 the rest of the issue into a text box (review 2026-09-27 §3).
 
+## Outbound links
+
+Every link an edition prints out of the newsletter says which issue sent the
+reader, and nothing about the reader (Jamie, 2026-12-06): `ref=weekly-thing-N`,
+`utm_source=weekly-thing`, `utm_medium=web|email|podcast`,
+`utm_campaign=weekly-thing-N`, the same for everyone who got that edition. The
+tags go on at the very end (`finishEdition`, and the podcast's chapters), so
+items keep the URLs as written, and `links.json`, the link check, "Linked
+before" and write-back never see one. A `ref` or UTM tag already on a link is
+replaced; a fragment written before the query goes after it. Left alone: the
+newsletter's own hosts (weekly, thingy, files), YouTube (an embed is the bare
+URL Buttondown recognises), signed URLs, anything with Liquid in it, images,
+and code. A bare URL becomes an `<a>` to the tagged URL whose words are the URL
+as written. The rules and their reasons are in `src/shared/outbound.ts`; the
+deliverability checks read the untagged email (`renderEmail(doc, { tagged:
+false })`), since they trace each link back to its item.
+
 ## Briefly
 
 Website and Buttondown:

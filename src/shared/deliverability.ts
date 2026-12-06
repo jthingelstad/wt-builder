@@ -47,7 +47,7 @@ const hostOf = (url: string): string => {
 
 /** Every http(s) URL in the email as Buttondown is handed it: links, images, the button, the pixel. */
 export function emailUrls(doc: IssueDoc): string[] {
-  return [...new Set(urlsIn(renderEmail(doc)))];
+  return [...new Set(urlsIn(renderEmail(doc, { tagged: false })))];
 }
 
 export interface EmailDomain {
@@ -133,7 +133,7 @@ export function contentFindings(doc: IssueDoc): DeliverabilityFinding[] {
   }
   const httpsOf = (href: string) => https.get(linkKey(href) ?? href);
 
-  const html = markdownToSafeHtml(renderEmail(doc));
+  const html = markdownToSafeHtml(renderEmail(doc, { tagged: false }));
   const bytes = new TextEncoder().encode(html).length;
   if (bytes > BODY_HTML_WARN_BYTES) {
     add({

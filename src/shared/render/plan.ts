@@ -5,6 +5,8 @@
  * Journal date grouping cannot drift between the editions.
  */
 
+import type { Medium } from '../outbound.ts';
+import { tagOutboundLinks } from '../outbound.ts';
 import type { Channel, IssueDoc, IssueNode, Item } from '../types.ts';
 import { CHANNELS, inChannel } from '../types.ts';
 import { type Window, inWindow, issueWindow, wallClock, weekday } from '../dates.ts';
@@ -306,9 +308,14 @@ export function withPlainImages(text: string): string {
       name.toLowerCase() === 'width' || name.toLowerCase() === 'height' ? '' : whole)}${close}>`);
 }
 
-/** What every edition does to its text on the way out: the CDN copies, the plain tags. */
-export function finishEdition(doc: IssueDoc, text: string): string {
-  return withPlainImages(withRehostedImages(doc, text));
+/**
+ * What every edition does to its text on the way out: the CDN copies, the
+ * plain tags, and the issue's tags on every outbound link (outbound.ts).
+ */
+export function finishEdition(doc: IssueDoc, text: string, medium: Medium | null): string {
+  const finished = withPlainImages(withRehostedImages(doc, text));
+  // null: the edition as written, for checks that trace a link back to its item.
+  return medium ? tagOutboundLinks(finished, doc.issue.number, medium) : finished;
 }
 
 /** Collapse a body to a single line for spoken output. */

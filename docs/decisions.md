@@ -484,3 +484,15 @@ acknowledgement before success is recorded; it is not a second optional
 announcement after a dispatch. An uncertain command is never retried here.
 Every reader-facing leg retains its non-gating announcement. The nudge stays
 until the operator has checked the real workflow and received evidence.
+
+## Outbound links carry the issue, never the reader (2026-12-06)
+
+Jamie: "a ref tag to outbound links using an issue tag like weekly-thing-356 …
+the UTM tags for the same. NEVER identifying the person, only referencing the
+issue." Two absences follow. No tag is ever per subscriber: no Liquid, no id,
+no address, in any edition (`tests/outbound.test.ts` pins it). And WT Builder
+does not tag links it does not print: the blog posts Jamie pulls in keep their
+own links on micro.blog, and the hand-typed `?ref=wt356` there is Jamie's to
+remove. This is the one place issue text is rewritten on output, which the
+thingelstad.com guide's "Links between the sites" otherwise rules out; that
+guide names it as the exception.

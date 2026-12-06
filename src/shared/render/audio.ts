@@ -15,6 +15,7 @@
  * the pauses are; the assembler decides how long.
  */
 
+import { taggedUrl } from '../outbound.ts';
 import type { IssueDoc, Item } from '../types.ts';
 import { spokenLongDate, wallClock, weekday } from '../dates.ts';
 import { askThingyUrl, echoBlock } from '../echoes.ts';
@@ -451,14 +452,19 @@ function chapterTitle(item: Item): string {
   return sentence.length > 70 ? `${sentence.slice(0, 67).trimEnd()}…` : sentence;
 }
 
+/** A chapter's link, tagged as the podcast's click (outbound.ts); the newsletter's own pages stay as they are. */
+function podcastUrl(url: string | undefined, issueNumber: number): string | undefined {
+  return url ? taggedUrl(url, issueNumber, 'podcast') : url;
+}
+
 /** The chapter an item opens, or none for items that ride their section's. */
 function chapterFor(doc: IssueDoc, item: Item, planned: PlannedNode): Chapter | undefined {
   switch (item.type) {
     case 'pinboard_link':
-      return { title: String(item.title ?? '').trim() || 'Link', url: linkUrl(item) };
+      return { title: String(item.title ?? '').trim() || 'Link', url: podcastUrl(linkUrl(item), doc.issue.number) };
     case 'journal_post': {
       const image = firstImage(doc, item.body);
-      return { title: chapterTitle(item), url: item.source_url, ...(image ? { image } : {}) };
+      return { title: chapterTitle(item), url: podcastUrl(item.source_url, doc.issue.number), ...(image ? { image } : {}) };
     }
     case 'photo': {
       const image = item.media?.url ? withRehostedImages(doc, item.media.url) : undefined;
