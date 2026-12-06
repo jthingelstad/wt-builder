@@ -1054,8 +1054,11 @@ out of one edition reads **Add here too**. Its text opens the Inspector. The Sen
 names, above the link checks and in Send all's confirm, any section that prints nothing in
 every edition (`silentSections`). Above it, **Before it goes:** (`beforeSending`,
 `src/shared/before-send.ts`, 2026-12-06) names each item hidden, left out of an
-edition or held out in the last hour and still out, and each edit that has not reached
-its source (a failed write, a conflict), each a jump to the item; Send all's confirm
+edition or held out in the last hour and still out, each section removed in the last
+hour with the links and posts it took to held-out, and each edit that has not reached
+its source (a failed write, a conflict). A line whose item has a row on the canvas is a
+jump to it; a held-out item and a removed section have none, so their line says how they
+come back (take `_exclude` off the bookmark; add the section again). Send all's confirm
 lists the same lines. On WT356 a Hide and a failed Pinboard write both went out unseen
 and every leg was sent again. An item
 with exactly one channel on is an **edition-only item** and says so

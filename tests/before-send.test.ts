@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { IssueDoc } from '../src/shared/types.ts';
 import type { IssueEvent } from '../src/shared/events.ts';
 import { beforeSending, RECENT_MS } from '../src/shared/before-send.ts';
+import { addSection, removeSection } from '../src/server/issue.ts';
 
 const fixture = () =>
   JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/representative-issue.json', import.meta.url)), 'utf8')) as IssueDoc;
@@ -59,6 +60,28 @@ describe('beforeSending', () => {
       event(9, { kind: 'structure', anchor: 'journal-pizza', data: { action: 'hold-out' } }),
     ], NOW);
     expect(lines.map((l) => l.what)).toEqual(['left out of the audio edition, 2 min ago', 'held out, 9 min ago']);
+    // Held out has no row on the canvas, so its line is no jump (Codex on #25).
+    expect(lines.map((l) => l.jump)).toEqual([true, false]);
+  });
+
+  it('says how a held-out bookmark comes back', () => {
+    const doc = settled();
+    doc.orphans = [...(doc.orphans ?? []), 'briefly-forge'];
+    const [line] = beforeSending(doc, [event(3, { kind: 'structure', anchor: 'briefly-forge', data: { action: 'hold-out' } })], NOW);
+    expect(line).toMatchObject({ jump: false, what: 'held out; take _exclude off the bookmark to put it back, 3 min ago' });
+  });
+
+  it('names a section removed with its links, until it is added again (Codex on #25)', () => {
+    const items = ['briefly-forge', 'briefly-tokenspeed', 'briefly-shortcuts'];
+    const removed = removeSection(settled(), 'briefly');
+    const gone = event(5, { kind: 'structure', anchor: 'briefly', data: { action: 'remove-section', label: 'Briefly', items } });
+    const lines = beforeSending(removed, [gone], NOW);
+    expect(lines).toEqual([{
+      anchor: 'briefly', jump: false, name: 'Briefly',
+      what: 'section removed with 3 items, 5 min ago; adding the section again brings them back',
+    }]);
+    const back = addSection(removed, { id: 'briefly', type: 'briefly', label: 'Briefly' });
+    expect(beforeSending(back, [gone], NOW)).toEqual([]);
   });
 
   it('names an edit that has not reached its source', () => {
