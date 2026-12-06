@@ -162,6 +162,16 @@ describe('tagOutboundLinks', () => {
       `<p>See &quot;<a href="https://example.com/a?${TAGS.replace(/utm_medium=web/, 'utm_medium=email').replace(/&/g, '&amp;')}">https://example.com/a</a>&quot; now.</p>`);
   });
 
+  it('decodes character references in a rendered href before tagging it', () => {
+    const out = tag('<a href="https://example.com/O&#39;Reilly">Read</a>', 'email');
+    expect(out).toContain('href="https://example.com/O&#39;Reilly?ref=weekly-thing-356&amp;');
+  });
+
+  it('holds a fence that is never closed to the end', () => {
+    const code = 'Run this:\n\n```sh\ncurl https://example.com/api';
+    expect(tag(code)).toBe(code);
+  });
+
   it('leaves code the email already rendered to HTML alone', () => {
     for (const code of [
       '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',
