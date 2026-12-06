@@ -51,6 +51,8 @@ export interface PageActions {
   demote(nodeId: string): void;
   moveToSection(itemId: string, target: 'Notable' | 'Briefly'): void;
   setChannel(itemId: string, channel: Channel, on: boolean): void;
+  /** Every edition on (Show) or off (Hide). */
+  setVisible(itemId: string, visible: boolean): void;
   draft(itemId: string): void;
   /** The Echoes section wand: echoes to append, shown in a picker on the heading. */
   draftEchoes(nodeId: string): void;
@@ -209,6 +211,16 @@ export function Page({
       const item = doc.items[id];
       return item && !outOfWindow(item, w) && item.channels[lens];
     });
+    // In the window but not in this lens: held out here, or hidden everywhere.
+    const held = node.items.filter((id) => {
+      const item = doc.items[id];
+      return item && !outOfWindow(item, w) && !item.channels[lens];
+    });
+    // Every item held: the section prints nothing in this edition. It stays on
+    // the page, faded, so the way back is on the canvas. A promoted post whose
+    // one item was hidden used to vanish from every lens and the outline's
+    // Inspector with it (WT356, 2026-12-06).
+    const emptied = !inLens.length && held.length > 0;
 
     const fallout = falloutOf(doc, node, w);
     const showHeading = headingPublishes(node);
@@ -220,7 +232,7 @@ export function Page({
     // has no way to get its first line (WT350, 2026-09-20).
     const writable = structural && lens === 'website' &&
       (node.type === 'currently' || node.type === 'notable' || node.type === 'briefly' || node.type === 'echoes');
-    if (!inLens.length && !fallout.all && !writable) return;
+    if (!inLens.length && !held.length && !fallout.all && !writable) return;
 
     if (index > 0) {
       rows.push(
@@ -290,7 +302,7 @@ export function Page({
             </>
           ) : undefined}
         >
-          <h2 class={fallout.all ? 'faded' : undefined} onClick={() => onSelect(node.id)}>
+          <h2 class={fallout.all || emptied ? 'faded' : undefined} onClick={() => onSelect(node.id)}>
             <span class="hash">#</span>
             {/* The commit was a no-op ("renamed from the outline", which has
                 no rename): the heading looked saved and every edition
@@ -312,6 +324,7 @@ export function Page({
             {fallout.all && (
               <span class="note-pill">ALL {fallout.count} FELL OUTSIDE THE WINDOW</span>
             )}
+            {emptied && !fallout.all && <span class="note-pill">NOTHING HERE PRINTS</span>}
           </h2>
         </Row>,
       );
@@ -528,16 +541,20 @@ export function Page({
     }
 
     // Held-out items stay visible so exclusion is reversible, not a disappearance.
-    for (const itemId of node.items) {
-      const item = doc.items[itemId];
-      if (!item || inLens.includes(itemId)) continue;
-      if (outOfWindow(item, w)) continue;
+    for (const itemId of held) {
+      const item = doc.items[itemId]!;
+      // Hidden (every edition off) comes back in every edition, as Show in
+      // the Inspector does; held out of one edition comes back in this one.
+      const hidden = !CHANNELS.some((c) => item.channels[c]);
       rows.push(
-        <Row key={`${itemId}-held`} anchor={itemId}>
+        <Row key={`${itemId}-held`} anchor={itemId} selected={selected === itemId}>
           <HeldStrip
             item={item}
             lens={lens}
-            onPutBack={readOnly ? undefined : () => act.setChannel(itemId, lens, true)}
+            onPutBack={readOnly ? undefined : hidden
+              ? () => act.setVisible(itemId, true)
+              : () => act.setChannel(itemId, lens, true)}
+            onOpen={() => onSelect(itemId)}
           />
         </Row>,
       );
@@ -1456,8 +1473,8 @@ function useFileDrop(onFile: ((file: File) => void) | null) {
 // ── held out ──────────────────────────────────────────────────────────────
 
 function HeldStrip({
-  item, lens, onPutBack,
-}: { item: Item; lens: Channel; onPutBack?: () => void }) {
+  item, lens, onPutBack, onOpen,
+}: { item: Item; lens: Channel; onPutBack?: () => void; onOpen?: () => void }) {
   const on = CHANNELS.filter((c) => item.channels[c]);
   const label = on.length === 0
     ? { text: 'NOT IN THIS ISSUE', cls: 'none' }
@@ -1468,10 +1485,10 @@ function HeldStrip({
   return (
     <div class="held-strip">
       <span class={`chan ${label.cls}`}>{label.text}</span>
-      <span class="text">{text}</span>
+      <span class="text" onClick={onOpen}>{text}</span>
       {onPutBack && (
         <button class="btn small" onClick={onPutBack}>
-          {on.length === 0 ? 'Put back' : 'Add here too'}
+          {on.length === 0 ? 'Show' : 'Add here too'}
         </button>
       )}
     </div>

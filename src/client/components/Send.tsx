@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Destination, IssueDoc, ScriptReview, SendState, SentRecord, Verification } from '../../shared/types.ts';
 import { isOut, lastSent, recordedAudioUrl } from '../../shared/sends.ts';
 import { audioScript } from '../../shared/render/audio.ts';
+import { silentSections } from '../../shared/render/plan.ts';
 import { linkFindings } from '../../shared/link-findings.ts';
 import { deliverabilityFindings } from '../../shared/deliverability.ts';
 import { openChecks } from '../../shared/hints.ts';
@@ -295,6 +296,7 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
   const links = linkFindings(doc);
   const deadLinks = links.unaccepted;
   const checks = openChecks(doc);
+  const silent = silentSections(doc);
   // Put to bed or a pre-Builder record, nothing can be acted on.
   const frozen = Boolean(doc.issue.put_to_bed_at || doc.issue.imported);
   const checklist = readiness?.units ?? [];
@@ -428,7 +430,8 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
   const sendAll = async () => {
     if (!rest.length) return;
     const leftOut = emailLocked && stateOf('buttondown') !== 'sent' ? emailLeftOut : '';
-    if (!confirm(`Send ${legNames(rest)} for WT${doc.issue.number}, in that order?${leftOut}`)) return;
+    const silentNote = silent.length ? ` Nothing prints from ${silent.map((s) => `"${s.label}"`).join(', ')}: every item in it is hidden.` : '';
+    if (!confirm(`Send ${legNames(rest)} for WT${doc.issue.number}, in that order?${leftOut}${silentNote}`)) return;
     cancelled.current = false;
     for (const key of rest) {
       if (cancelled.current || (await send(key)) === 'failed') return;
@@ -498,6 +501,22 @@ export function Send({ doc, readiness, error, onBack, onJump, onSent, onError }:
             <span>
               {checklistOpen} of {checklistTotal} things on the checklist are
               still open. Nothing here is blocked by that.
+            </span>
+          </div>
+        )}
+
+        {!frozen && silent.length > 0 && (
+          <div class="send-warn send-checks" role="alert">
+            <CircleAlert />
+            <span>
+              Prints nothing, every item hidden:{' '}
+              {silent.map((s, i) => (
+                <span key={s.id}>
+                  {i > 0 && '; '}
+                  <button class="send-jump" title="Go to it in the editor" onClick={() => onJump(s.anchor)}>{s.label}</button>
+                </span>
+              ))}
+              . Show it from its strip on the page, if that was not meant.
             </span>
           </div>
         )}

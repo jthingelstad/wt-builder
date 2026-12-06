@@ -727,7 +727,7 @@ Block types, in the Website lens:
 | Byline chip | `#faefe8` pill, 5px terracotta dot, "By Thingy" 11.5px/600 `#b35c2e` |
 | Echoes refs | 13.5px/1.7 `#6e6e6e`, "Grounded in issue 341, issue 349 — Owning the Rails." |
 | Markdown block | mono `MARKDOWN BLOCK` label (hidden until row hover), then `white-space: pre-wrap` body at 16.5px/1.7 |
-| Held-out strip | dashed `#dedcd8`, `#fafaf9`, radius 7px: mono channel note (`EMAIL ONLY` blue / `NOT IN THIS ISSUE` grey), truncated text `#a5a3a0`, **Put back** / **Add here too** button |
+| Held-out strip | dashed `#dedcd8`, `#fafaf9`, radius 7px: mono channel note (`EMAIL ONLY` blue / `NOT IN THIS ISSUE` grey), truncated text `#a5a3a0`, **Show** / **Add here too** button |
 | Add affordances | dashed ghost chips: `+ Currently entry`, `+ Write a link here`, `+ Markdown block`, and a tail row (`+ Intro`, `+ Quote`, `+ Currently`, `+ Photo`, `+ Outro`, `+ Section`) |
 | Insert point | at every section boundary, hidden until hover: a hairline + `+ Markdown here` / `+ Section here` pills |
 
@@ -1035,7 +1035,16 @@ No editor library: the page is the editor.
 
 **Hold-out = no channels.** `setChan(item, channel, bool)` recomputes
 `included = website || email || audio`. `heldOut` is its inverse. Held-out items render
-as the compact strip described above, so exclusion stays visible and reversible. An item
+as the compact strip described above, so exclusion stays visible and reversible. *As
+built 2026-12-06*, after WT356's lead post went out of every edition with a Hide pressed
+for the Close beside it: the Inspector's actions read **Close** first and **Hide…** at the
+far end, and Hide asks before it acts; a hidden item's Inspector offers **Show** (every
+channel back, as the server's `showItem`). A section whose items are all held stays on
+the page, its heading faded with `NOTHING HERE PRINTS`, instead of vanishing with the way
+back in it. A hidden item's strip reads **Show** and puts it back everywhere; an item held
+out of one edition reads **Add here too**. Its text opens the Inspector. The Send view
+names, above the link checks and in Send all's confirm, any section that prints nothing in
+every edition (`silentSections`). An item
 with exactly one channel on is an **edition-only item** and says so
 (`EMAIL ONLY`, blue). The Inspector's APPEARS IN shows each channel. (The Source
 lens surfaced the same state as `W E A` chips until it was removed, 2026-10-11.)
