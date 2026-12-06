@@ -463,6 +463,9 @@ Claude Code or Codex on otto, or any MCP client on the tailnet.
   rows carry `actor`; `get_timing` adds `wands` (`calls`, `failed`,
   `used`, `waiting_seconds`). Share links are withheld from `data` as from
   the summary.
+- **The Haiku waits on Notable and Journal (1.10.1, 2026-12-06).** Briefly
+  is no longer one of its inputs, so an empty Haiku's `waiting_on` never
+  names it, and the server instructions and `finish_draft` say so.
 - **No link or email pills (1.10.0, 2026-10-25).** `get_status`' `pills`
   (and `get_issue`'s section pills, and `changes.pills`) no longer carry
   kinds `links` or `mail`: the readiness strip dropped the Links checked

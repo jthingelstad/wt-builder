@@ -25,7 +25,11 @@ export const DEPENDS_ON: Readonly<Partial<Record<Section, readonly Section[]>>> 
   title: ['notable'],
   // "Just Notable and Journal is what I would have expected."
   echoes: ['notable', 'journal'],
-  haiku: ['notable', 'journal', 'briefly'],
+  // Briefly was an input too (Jamie, 2026-10-04), until Jamie overrode the
+  // wait in three issues running (WT354 to WT356): Briefly moves after the
+  // Haiku is written, and the wait protected nothing. The wand still reads
+  // Briefly; it just does not hold the Haiku up (editing review, 2026-12-06).
+  haiku: ['notable', 'journal'],
   // "Outro should depend on Intro."
   outro: ['intro'],
 };

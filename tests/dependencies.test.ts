@@ -60,8 +60,8 @@ describe('waiting pills', () => {
     doc.items['briefly-forge']!.commentary = '';
     const haiku = unit(doc, 'haiku-1');
     expect(haiku.state).toBe('waiting');
-    expect(haiku.waiting_on!.map((w) => w.section)).toEqual(['notable', 'briefly']);
-    expect(haiku.waiting_on!.find((w) => w.section === 'briefly')).toMatchObject({ done: 2, total: 3 });
+    // Briefly is not an input since 2026-12-06: it moves after the Haiku.
+    expect(haiku.waiting_on!.map((w) => w.section)).toEqual(['notable']);
   });
 
   it('with its inputs finished, an empty Haiku is simply not done yet', () => {
