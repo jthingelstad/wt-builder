@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { IssueDoc } from '../src/shared/types.ts';
 import { renderWebsite } from '../src/shared/render/index.ts';
+import { renderWebsite as renderWebsiteTagged } from '../src/shared/render/website.ts';
 import { acrossIssues, contentStats, outboundKeys, photosIn, wordsIn } from '../src/server/issue-stats.ts';
 import { acrossIssues as sayAcross, whatsInIt } from '../src/client/issue-stats.ts';
 
@@ -66,6 +67,18 @@ describe('counting the edition', () => {
 });
 
 describe('what an issue holds', () => {
+  it('counts a bare link once, as written, never by its tagged href', () => {
+    const doc = fixture();
+    doc.items['link-flipcash']!.commentary = 'See https://example.com/post for more.';
+    const r = row(doc);
+    const c = contentStats(r, [r]);
+    const asWritten = outboundKeys(renderWebsiteTagged(doc, { tagged: false }));
+    expect(asWritten.filter((k) => k.includes('example.com/post'))).toHaveLength(1);
+    expect(c.links).toBe(asWritten.length);
+    // The printed page's href would have been a second key.
+    expect(outboundKeys(renderWebsiteTagged(doc)).length).toBe(asWritten.length + 1);
+  });
+
   it('reads a Builder issue by section and by source, and the sections add up to the edition', () => {
     const r = row(fixture());
     const c = contentStats(r, [r]);

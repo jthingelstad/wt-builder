@@ -172,6 +172,14 @@ describe('tagOutboundLinks', () => {
     expect(tag(code)).toBe(code);
   });
 
+  it('keeps a URL written as a reference link\u2019s label as the label', () => {
+    const text = '[https://example.com/label][article] and [https://example.com/b][]\n\n[article]: https://example.com/target\n[https://example.com/b]: https://example.com/b';
+    const out = tag(text);
+    expect(out).toContain('[https://example.com/label][article] and [https://example.com/b][]');
+    expect(out).toContain(`[article]: https://example.com/target?${TAGS}`);
+    expect(out).not.toContain('<a ');
+  });
+
   it('leaves code the email already rendered to HTML alone', () => {
     for (const code of [
       '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',

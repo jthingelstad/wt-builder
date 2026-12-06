@@ -197,7 +197,9 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
   // and the line held whole so the bare-URL pass cannot wrap it in an <a>,
   // which would leave the definition unresolved (Codex on #22).
   const imageLabels = new Set([...out.matchAll(IMAGE_REF)].map((m) => refLabel(m[2] || m[1]!)));
+  const defined = new Set<string>();
   out = out.replace(REF_DEF, (line, lead: string, label: string, dest: string, rest: string) => {
+    defined.add(refLabel(label));
     if (imageLabels.has(refLabel(label))) return hold(line);
     const angled = dest.startsWith('<');
     const url = angled ? dest.slice(1, -1) : dest;
@@ -223,6 +225,14 @@ export function tagOutboundLinks(text: string, issueNumber: number, medium: Medi
     last = end;
   }
   out = marked + out.slice(last);
+
+  // A reference link's label is the words Jamie wrote, a URL included:
+  // `[https://…][article]`, `[https://…][]`, or `[https://…]` alone, when a
+  // definition gives it a destination (Codex on #22).
+  out = out.replace(/\[([^\]\n]*)\](\[[^\]\n]*\])?/g, (m, label: string, ref?: string) => {
+    if (!/https?:\/\//i.test(label)) return m;
+    return defined.has(refLabel(ref && ref !== '[]' ? ref.slice(1, -1) : label)) ? hold(m) : m;
+  });
 
   // A bare URL becomes a link to the tagged URL whose words are the URL as
   // written: the site and Buttondown would otherwise print the tags as text.
