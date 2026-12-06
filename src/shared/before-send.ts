@@ -78,7 +78,9 @@ export function beforeSending(doc: IssueDoc, events: IssueEvent[], now = Date.no
     if (!item || seen.has(id) || outOfWindow(item, w)) continue;
     let what = '';
     let jump = true;
-    if (e.kind === 'channels' && data.visible === false && heldOut(item)) {
+    // Hide, or the last edition switched off on its own (Codex on #25): out
+    // of every edition either way.
+    if (e.kind === 'channels' && (data.visible === false || data.on === false) && heldOut(item)) {
       what = 'hidden from every edition';
     } else if (e.kind === 'channels' && data.on === false && typeof data.channel === 'string'
       && !item.channels[data.channel as (typeof CHANNELS)[number]] && !heldOut(item)) {
@@ -93,13 +95,18 @@ export function beforeSending(doc: IssueDoc, events: IssueEvent[], now = Date.no
     lines.push({ anchor: id, jump, name: itemLabel(item, id), what: `${what}, ${ago(e.at, now)}` });
   }
 
+  // A write that has not landed is said even for an item taken out just now
+  // (Codex on #25): the editions still carry the edit the source lacks. One
+  // line an item, its two reasons joined.
   for (const [id, item] of Object.entries(doc.items)) {
-    if (seen.has(id) || orphans.has(id) || outOfWindow(item, w)) continue;
-    if (item.sync_state === 'failed') {
-      lines.push({ anchor: id, jump: true, name: itemLabel(item, id), what: `not written to ${item.source}; Retry in the inspector` });
-    } else if (item.sync_state === 'conflict') {
-      lines.push({ anchor: id, jump: true, name: itemLabel(item, id), what: `in conflict with ${item.source}; Keep mine or Take theirs` });
-    }
+    if (orphans.has(id) || outOfWindow(item, w)) continue;
+    const sync = item.sync_state === 'failed'
+      ? `not written to ${item.source}; Retry in the inspector`
+      : item.sync_state === 'conflict' ? `in conflict with ${item.source}; Keep mine or Take theirs` : '';
+    if (!sync) continue;
+    const taken = lines.find((l) => l.anchor === id);
+    if (taken) taken.what = `${taken.what}; ${sync}`;
+    else lines.push({ anchor: id, jump: true, name: itemLabel(item, id), what: sync });
   }
   return lines;
 }
