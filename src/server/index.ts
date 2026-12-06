@@ -288,6 +288,9 @@ export function failInterruptedSends(): void {
   }
 }
 
+/** How long a write waits before its one retry; the tests set it to 0. */
+const WRITE_RETRY_MS = Number(process.env.WT_BUILDER_WRITE_RETRY_MS ?? 2000);
+
 /**
  * Push one item's working values to its source and record the outcome: the
  * sync event, the item's sync state, and — on success — the moved merge
@@ -306,7 +309,7 @@ async function writeItemToSource(
 
   // Writing back a `gone` item would recreate the record its owner deleted
   // at the source. Deleting was an act there; restoring must be one too.
-  const result =
+  const write = async () =>
     item.sync_state === 'gone'
       ? { sync_state: 'gone' as const, error: `deleted at ${item.source} — not recreating it` }
       // Forked is the newsletter's own copy: the source keeps its words.
@@ -317,6 +320,20 @@ async function writeItemToSource(
         : item.source === 'Pinboard'
           ? await pinboard.writeBack(item)
           : { sync_state: 'local' as const, error: `${item.source} has no write-back` };
+  let result: Awaited<ReturnType<typeof write>> = await write();
+  // A read that failed before the write wrote nothing, so one more try is
+  // safe. On WT356 a dropped connection failed a Pinboard write in 19 ms and
+  // it stayed failed through all three sends (editing review, 2026-12-06).
+  // A write that failed after it was sent is not retried: it may have
+  // landed, and the compare-and-set would then call it a conflict.
+  if ((result as { unread?: true }).unread) {
+    log.warn(`[write] ${item.source} read failed for ${itemId} in ${id}, trying once more: ${result.error}`);
+    await new Promise((r) => setTimeout(r, WRITE_RETRY_MS));
+    result = await write();
+  }
+  if (result.sync_state === 'failed' || result.sync_state === 'conflict') {
+    log.warn(`[write] ${item.source} ${result.sync_state} for ${itemId} in ${id}: ${result.error}`);
+  }
 
   const event: EventInput = {
     kind: 'write', actor, anchor: itemId,

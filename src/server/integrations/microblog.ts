@@ -189,6 +189,8 @@ export function candidateToItem(c: Candidate): Item {
 export interface UpdateResult {
   sync_state: Item['sync_state'];
   error?: string;
+  /** The read before the write failed: nothing reached the source, so a retry is safe. */
+  unread?: true;
 }
 
 /**
@@ -231,6 +233,7 @@ export async function updatePost(item: Item): Promise<UpdateResult> {
     return {
       sync_state: 'failed',
       error: `could not read the post first — your edit is kept (${(err as Error).message})`,
+      unread: true,
     };
   }
 

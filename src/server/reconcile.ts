@@ -45,7 +45,27 @@ const MIRRORED: Record<string, Mirrored[]> = {
 
 function norm(v: unknown): string {
   if (Array.isArray(v)) return v.join(' ').trim();
-  return String(v ?? '').trim();
+  return unautolink(String(v ?? '')).replace(/\r\n?/g, '\n').trim();
+}
+
+const AUTOLINK = /\[([^\]\s]+)\]\((https?:\/\/[^)\s]+)\)/g;
+
+/**
+ * Micro.blog stores a bare URL as a link that names it:
+ * `https://www.youtube.com/watch?v=…` comes back from `q=source` as
+ * `[www.youtube.com/watch](https://www.youtube.com/watch?v=…)` (WT356, the
+ * Throwing Wood post, 2026-12-05). Compared as written, every write after
+ * the first read as an edit at Micro.blog, and the post sat in conflict for
+ * a day. A link whose label is the address itself, at least its whole host,
+ * compares as the bare address. A label of Jamie's words never does.
+ */
+export function unautolink(text: string): string {
+  return text.replace(AUTOLINK, (link, label: string, url: string) => {
+    const target = url.replace(/^https?:\/\//i, '');
+    const bare = label.replace(/^https?:\/\//i, '');
+    const host = target.split(/[/?#]/)[0]!;
+    return bare.length >= host.length && target.startsWith(bare) ? url : link;
+  });
 }
 
 /**

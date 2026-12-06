@@ -241,6 +241,8 @@ export interface WriteBackResult {
   error?: string;
   /** The flags as written, for the item to carry until the next scan. */
   flags?: Record<string, string>;
+  /** The read before the write failed: nothing reached the source, so a retry is safe. */
+  unread?: true;
 }
 
 /**
@@ -275,6 +277,7 @@ export async function writeBack(item: Item): Promise<WriteBackResult> {
     return {
       sync_state: 'failed',
       error: `could not read the bookmark first — your edit is kept (${(err as Error).message})`,
+      unread: true,
     };
   }
 

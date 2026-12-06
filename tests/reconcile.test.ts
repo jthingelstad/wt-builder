@@ -141,6 +141,28 @@ describe('reconcileItem — Micro.blog posts', () => {
     expect(item.sync_state).toBe('synced');
   });
 
+  // Micro.blog stores a bare URL as a link that names it (WT356, 2026-12-05):
+  // that is not an edit at the blog, and must not read as one.
+  it('takes Micro.blog\u2019s autolink of a bare URL for the URL itself', () => {
+    const VIDEO = 'https://www.youtube.com/watch?v=ZWXcCeQ6DfU';
+    const written = journalItem({ body: `Look.\n\n${VIDEO}`, source_snapshot: { body: `Look.\n\n${VIDEO}`, title: '' } });
+    const stored = { title: '', body: `Look.\n\n[www.youtube.com/watch](${VIDEO})` };
+    expect(sourceMoved(written, stored)).toBe(false);
+    expect(reconcileItem(written, stored)).toBe('unchanged');
+    expect(written.sync_state).toBe('synced');
+    // And the other way round: a base Keep mine took from the blog.
+    const kept = journalItem({ body: `Look.\n\n${VIDEO}`, source_snapshot: { body: stored.body, title: '' } });
+    expect(sourceMoved(kept, { title: '', body: `Look.\n\n${VIDEO}` })).toBe(false);
+  });
+
+  it('still sees a link with Jamie\u2019s words, or a real edit, as a change', () => {
+    const VIDEO = 'https://www.youtube.com/watch?v=ZWXcCeQ6DfU';
+    const item = journalItem({ body: VIDEO, source_snapshot: { body: VIDEO, title: '' } });
+    expect(sourceMoved(item, { title: '', body: `[youtube](${VIDEO})` })).toBe(true);
+    expect(sourceMoved(item, { title: '', body: `[the trailer](${VIDEO})` })).toBe(true);
+    expect(sourceMoved(item, { title: '', body: `${VIDEO}\n\nMore.` })).toBe(true);
+  });
+
   it('marks a deleted post gone', () => {
     const item = journalItem();
     expect(reconcileItem(item, null)).toBe('gone');
