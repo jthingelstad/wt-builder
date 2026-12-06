@@ -466,7 +466,8 @@ to loopback would protect nothing while the editor beside it can write.
 
 Every leg puts a `published` event on the publishing bus after its send is
 on the record (`integrations/publishing.ts`). The event is a receipt for
-others (the sync page measures each hop from it), not a step of the send:
+others (#publishing-log posts each one; the sync page measured each hop
+from it until Sync was retired on 2026-12-05), not a step of the send:
 if the bus is unreachable, or slow past ten seconds, the leg is still sent,
 the failure is logged and recorded on the issue, and nothing is retried.
 An issue is published by its legs, as before (*Published is derived*), not
