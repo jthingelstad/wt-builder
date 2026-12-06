@@ -157,6 +157,11 @@ describe('tagOutboundLinks', () => {
     }
   });
 
+  it('ends a bare URL at an encoded quotation mark in rendered HTML', () => {
+    expect(tag('<p>See &quot;https://example.com/a&quot; now.</p>', 'email')).toBe(
+      `<p>See &quot;<a href="https://example.com/a?${TAGS.replace(/utm_medium=web/, 'utm_medium=email').replace(/&/g, '&amp;')}">https://example.com/a</a>&quot; now.</p>`);
+  });
+
   it('leaves code the email already rendered to HTML alone', () => {
     for (const code of [
       '<p>Run <code>curl &quot;https://example.com/api&quot;</code> now.</p>',
