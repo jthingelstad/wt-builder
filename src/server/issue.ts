@@ -22,7 +22,7 @@ import { SCHEMA_VERSION, allChannels, emptyChannels } from '../shared/types.ts';
 import type { EventInput } from '../shared/events.ts';
 import { log as serviceLog } from './log.ts';
 import { type Window, addDays, instantOf, issueWindow, issueSaturday } from '../shared/dates.ts';
-import { bodyLines, orderedNodes, outOfWindow, windowOf } from '../shared/render/plan.ts';
+import { bodyLines, KEPT_OUTSIDE, orderedNodes, outOfWindow, windowOf } from '../shared/render/plan.ts';
 import { applyDependencies, sectionOf, type Section, type WaitingOn } from '../shared/dependencies.ts';
 import { imagesWithoutAlt } from '../shared/body.ts';
 import { MD_TARGET } from '../shared/links.ts';
@@ -269,7 +269,11 @@ export async function fetchForSweep(doc: IssueDoc, skipPosts: string[] = []): Pr
  * Items already present (by source_id) are left alone so a re-sweep is safe;
  * items the window no longer admits are dropped (pruneOutsideWindow).
  */
-export function applySweep(doc: IssueDoc, fetched: SweepFetch): { doc: IssueDoc; report: SweepReport } {
+export function applySweep(
+  doc: IssueDoc,
+  fetched: SweepFetch,
+  { prune = true }: { prune?: boolean } = {},
+): { doc: IssueDoc; report: SweepReport } {
   const { window, links, posts } = fetched;
   const next = structuredClone(doc);
   const known = new Map(
@@ -318,7 +322,11 @@ export function applySweep(doc: IssueDoc, fetched: SweepFetch): { doc: IssueDoc;
   }
 
   // ── the window is the membership ─────────────────────────────────────────
-  log.push(...pruneOutsideWindow(next));
+  // Not on the scan that opening a draft runs on its own: what the window no
+  // longer admits leaves only on a Re-scan Jamie pressed, after the editor
+  // said what would go (editing review, 2026-12-06). Kept, such an item is
+  // in no edition: `included` is derived from the window on read.
+  if (prune) log.push(...pruneOutsideWindow(next));
 
   // ── reconcile: the source side of the mirror ─────────────────────────────
   //
@@ -404,11 +412,8 @@ export async function sweep(doc: IssueDoc): Promise<{ doc: IssueDoc; report: Swe
   return applySweep(doc, await fetchForSweep(doc));
 }
 
-/**
- * An edit here that the source has not received yet — or, forked, never
- * will. Dropping the item would lose it.
- */
-const UNSYNCED: ReadonlySet<string> = new Set(['local', 'syncing', 'failed', 'conflict', 'forked']);
+/** Never dropped by the window: an edit here the source lacks, or a fork (plan.ts). */
+const UNSYNCED = KEPT_OUTSIDE;
 
 /**
  * Drop the syndicated items the window no longer admits.
