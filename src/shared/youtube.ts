@@ -70,6 +70,9 @@ const AUTOLINK = /^\[([^\]]*)\]\((\S+?)\)$/;
 
 /** The video a paragraph is, when the paragraph is a video and nothing else. */
 export function youtubeBlock(block: string): YouTubeVideo | null {
+  // Four spaces or a tab make it an indented code block: an example, not a
+  // video (Codex on #24).
+  if (/^(?: {4}|\t)/.test(block)) return null;
   const text = block.trim();
   if (!text || text.includes('\n')) return null;
   const iframe = IFRAME.exec(text);

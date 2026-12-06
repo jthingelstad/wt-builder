@@ -58,6 +58,8 @@ describe('youtubeBlock', () => {
     expect(youtubeBlock(`See ${WATCH} for more.`)).toBeNull();
     expect(youtubeBlock(`${WATCH}\nand a second line`)).toBeNull();
     expect(youtubeBlock(`${WATCH}&feature=shared This is my explanation.`)).toBeNull();
+    expect(youtubeBlock(`    ${WATCH}`)).toBeNull();
+    expect(withYouTubeEmbeds(`Example:\n\n    ${WATCH}`, 'website')).toBe(`Example:\n\n    ${WATCH}`);
   });
 });
 
