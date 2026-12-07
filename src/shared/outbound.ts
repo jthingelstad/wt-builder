@@ -34,6 +34,11 @@
  * - Anything with Liquid in it: the template's own links (the membership
  *   button), never Jamie's.
  * - Images, video sources, and anything inside code.
+ *
+ * weekly.thingelstad.com tags the issues sent before WT357 the same way as it
+ * builds, with a copy of taggedUrl (its apps/site/lib/outbound.js). Its
+ * tests/unit/outbound.test.mjs imports this file from the sibling checkout and
+ * holds the two equal over every URL in the archive: change them together.
  */
 
 export type Medium = 'web' | 'email' | 'podcast';
