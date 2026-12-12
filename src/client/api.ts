@@ -327,8 +327,9 @@ export const api = {
     call<{ share: Share; shares: Share[] }>(`/issues/${id}/shares/${sid}/post`, { method: 'POST', body: '{}' }),
 
   /** An editorial read. Advisory only — notes never gate publishing. */
-  review: (id: string, only?: string) =>
-    post(`/issues/${id}/review`, { only }) as Promise<IssueResponse & { review: unknown }>,
+  /** `cleared`: what Jamie did with the last read's notes, by index, named by that read's `at`. */
+  review: (id: string, only?: string, cleared?: { for: string; notes: { index: number; how: 'done' | 'ignored' }[] }) =>
+    post(`/issues/${id}/review`, { only, ...(cleared ? { cleared_for: cleared.for, cleared: cleared.notes } : {}) }) as Promise<IssueResponse & { review: unknown }>,
 
   /**
    * Apply one PROOF note's fix, named by its review and index; with `undo`,

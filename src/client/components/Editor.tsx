@@ -26,7 +26,7 @@ import { HintsContext, OwedContext, SHORTCUTS } from './Row.tsx';
 import { openChecks, rowHints } from '../../shared/hints.ts';
 import { Strip } from './Strip.tsx';
 import { Inspector } from './Inspector.tsx';
-import { ReviewPanel, type NoteFix, type PanelNote } from './ReviewPanel.tsx';
+import { ReviewPanel, verdictLine, type NoteFix, type PanelNote, type Verdict } from './ReviewPanel.tsx';
 
 interface Props {
   doc: IssueDoc;
@@ -375,7 +375,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
 
   const inspecting = selected && doc.items[selected] && !(peeking && readOpen) ? selected : null;
 
-  const review = doc.review as { summary?: string; notes?: Note[]; at?: string } | undefined;
+  const review = doc.review as { summary?: string; notes?: Note[]; at?: string; verdict?: Verdict } | undefined;
   const key = (n: Note, i: number) => `${n.item_id ?? 'issue'}:${i}:${n.text.slice(0, 32)}`;
 
   /**
@@ -397,6 +397,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
   const notes = openNotes.map((pn) => pn.note);
   const noteKeys = openNotes.map((pn) => pn.k);
   const proof = notes.filter((n) => n.kind === 'PROOF').length;
+  const says = verdictLine(review?.verdict, proof);
 
   /**
    * Apply where the server would take it: a PROOF note with a fix whose
@@ -506,6 +507,11 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
   };
 
   const read = () => {
+    // What Jamie did with this read's notes goes with the next read, so a
+    // note marked done or ignored is not raised again in new words.
+    const decided = review?.at
+      ? { for: review.at, notes: allNotes.filter((pn) => pn.cleared).map((pn) => ({ index: pn.i, how: pn.cleared! })) }
+      : undefined;
     setReading(true);
     setReadOpen(true);
     setCleared(new Map());
@@ -513,7 +519,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
     setRefused(new Map());
     setToast(null);
     setEditsSince(0);
-    void run(() => api.review(id)).finally(() => setReading(false));
+    void run(() => api.review(id, undefined, decided)).finally(() => setReading(false));
   };
 
   return (
@@ -668,6 +674,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
                     </>
                   ) : notes.length === 0 ? (
                     <>
+                      {says && <p class={`verdict ${says.cls}`}>{says.text}</p>}
                       <p class="working">
                         {review ? 'That is everything cleared.' : 'Nothing worth raising.'}
                       </p>
@@ -679,6 +686,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
                     </>
                   ) : (
                     <>
+                      {says && <p class={`verdict ${says.cls}`}>{says.text}</p>}
                       <p class="working">{review?.summary}</p>
                       <p class="counts">
                         {notes.length} note{notes.length === 1 ? '' : 's'} in the margin
@@ -780,6 +788,7 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
           <ReviewPanel
             reading={reading}
             summary={review?.summary}
+            verdict={review?.verdict}
             notes={allNotes}
             editsSince={editsSince}
             selected={selected}

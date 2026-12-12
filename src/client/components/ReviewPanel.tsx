@@ -11,6 +11,21 @@
 import { Check } from '../icons.tsx';
 import type { Note } from './Notes.tsx';
 
+export type Verdict = 'ready' | 'ready_with_notes' | 'another_pass';
+
+/**
+ * The read's answer to "can this go?", in a sentence, with any open proof
+ * fixes beside it (proofing has no verdict of its own). Null for a review
+ * from before verdicts (2026-12-12), or one whose judgement pass never ran.
+ */
+export function verdictLine(verdict: Verdict | undefined, openProof: number): { text: string; cls: 'good' | 'warn' } | null {
+  if (!verdict) return null;
+  const proof = openProof ? ` once the ${openProof === 1 ? 'proof fix is' : `${openProof} proof fixes are`} in` : '';
+  if (verdict === 'another_pass') return { text: 'Worth another pass before it goes.', cls: 'warn' };
+  if (verdict === 'ready_with_notes') return { text: `Ready to send${proof}. The other notes are yours to take or leave.`, cls: 'good' };
+  return { text: `Ready to send${proof}.`, cls: 'good' };
+}
+
 /** A note with its stable key and cleared state, prepared by the editor. */
 export interface PanelNote {
   note: Note;
@@ -37,6 +52,7 @@ export interface NoteFix {
 interface Props {
   reading: boolean;
   summary?: string;
+  verdict?: Verdict;
   notes: PanelNote[];
   /** Session edits since the read — the staleness hint. */
   editsSince: number;
@@ -67,7 +83,7 @@ const BADGE: Record<string, { label: string; cls: string }> = {
 };
 
 export function ReviewPanel({
-  reading, summary, notes, editsSince, selected, anchorName,
+  reading, summary, verdict, notes, editsSince, selected, anchorName,
   onShowMe, onDone, onIgnore, onReopen, onReadAgain, onClose,
   showCleared, onToggleCleared, fixOf, onApply, onApplyAll, applyingAll,
 }: Props) {
@@ -76,9 +92,12 @@ export function ReviewPanel({
 
   const proof = open.filter((n) => n.note.kind === 'PROOF');
   const judgement = open.filter((n) => n.note.kind !== 'PROOF');
-  // The read's two best observations get the label; the rest are noticed.
-  const worth = judgement.slice(0, 2);
-  const also = judgement.slice(2);
+  // Notes the read weighed worth fixing get the label; the rest are noticed.
+  // A read from before weights (2026-12-12) gives its first two the label.
+  const weighed = judgement.some((n) => n.note.weight);
+  const worth = weighed ? judgement.filter((n) => n.note.weight === 'fix') : judgement.slice(0, 2);
+  const also = weighed ? judgement.filter((n) => n.note.weight !== 'fix') : judgement.slice(2);
+  const says = verdictLine(verdict, proof.length);
 
   return (
     <aside class="panel review-panel" aria-label="editorial review">
@@ -104,6 +123,8 @@ export function ReviewPanel({
             </span>
             {onReadAgain && <button class="btn tiny" onClick={onReadAgain}>Read again</button>}
           </div>
+
+          {says && <p class={`rp-verdict ${says.cls}`}>{says.text}</p>}
 
           {summary && (
             <div class="rp-working">

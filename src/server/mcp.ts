@@ -66,7 +66,7 @@ export interface McpDeps {
  * tool, its arguments, or its answer changes, so a client holding a cached
  * tool list knows to fetch it again.
  */
-export const MCP_VERSION = '1.10.1';
+export const MCP_VERSION = '1.11.0';
 
 export const INSTRUCTIONS = `WT Builder is Jamie Thingelstad's authoring app for The Weekly Thing newsletter. This server is READ-ONLY: it shows an issue as the editor does and changes nothing.
 
@@ -346,8 +346,8 @@ function checksOf(doc: IssueDoc) {
 
 // ── the review ───────────────────────────────────────────────────────────
 
-interface ReviewNote { kind: string; item_id: string | null; text: string; was?: string; now?: string }
-interface Review { summary?: string; notes?: ReviewNote[]; at?: string; passes?: unknown }
+interface ReviewNote { kind: string; item_id: string | null; text: string; was?: string; now?: string; weight?: string }
+interface Review { summary?: string; notes?: ReviewNote[]; at?: string; passes?: unknown; verdict?: string }
 
 /**
  * Whether a note still stands, by the margin's own rule (pruneStale in
@@ -424,6 +424,7 @@ function reviewView(doc: IssueDoc, editedSince: number, then: IssueDoc | null, t
   return {
     reviewed: true,
     at: review.at,
+    ...(review.verdict ? { verdict: review.verdict } : {}),
     summary: review.summary ?? '',
     edits_since: editedSince,
     ...(said.length ? { note: said.join(' ') } : {}),
@@ -939,7 +940,7 @@ export function buildServer(deps: McpDeps, caller = 'local', logged = new Set<st
 
   server.registerTool('get_review', {
     title: 'The editorial review notes',
-    description: 'The most recent editorial review, as the margin shows it: a summary and notes (PROOF with the exact words and a fix, BALANCE, REPETITION, LENGTH), each PROOF note marked still_applies false once its words are gone, and fixed_as_suggested once it is (false: the words changed some other way, which can be a new mistake); other notes on an item marked changed_since_review when Jamie has edited it since; and how many edits came after the review. This reads the last review; it does not run one. Notes are a model\'s reading, offered to Jamie.',
+    description: 'The most recent editorial review, as the margin shows it: a verdict (ready, ready_with_notes, another_pass: whether the issue can go out), a summary and notes (PROOF with the exact words and a fix; BALANCE, REPETITION, LENGTH each weighed fix or consider), each PROOF note marked still_applies false once its words are gone, and fixed_as_suggested once it is (false: the words changed some other way, which can be a new mistake); other notes on an item marked changed_since_review when Jamie has edited it since; and how many edits came after the review. This reads the last review; it does not run one. Notes are a model\'s reading, offered to Jamie.',
     inputSchema: { issue: issueArg },
     outputSchema: {
       reviewed: z.boolean(), at: z.string().optional(), summary: z.string().optional(), edits_since: z.number().optional(),

@@ -41,6 +41,16 @@ export const ARCHIVE_ISSUES = 8;
 
 export type NoteKind = 'PROOF' | 'BALANCE' | 'REPETITION' | 'LENGTH';
 
+/**
+ * The read's answer to "can this go?" (Jamie, 2026-12-12: "it will never
+ * actually give you a go to publish"). Judgement only: proofing has no
+ * opinion, and an open PROOF note is shown beside the verdict, not folded in.
+ */
+export type Verdict = 'ready' | 'ready_with_notes' | 'another_pass';
+
+/** A judgement note's weight: worth fixing before it ships, or Jamie's to take or leave. */
+export type NoteWeight = 'fix' | 'consider';
+
 export interface Note {
   kind: NoteKind;
   /** Null anchors the note to the issue as a whole; it renders in the summary bar. */
@@ -55,10 +65,14 @@ export interface Note {
    */
   nth?: number;
   archive_ref?: number;
+  /** Judgement notes only. Absent on reviews from before 2026-12-12. */
+  weight?: NoteWeight;
 }
 
 export interface Review {
   summary: string;
+  /** The judgement pass's verdict; absent before 2026-12-12 or when that pass never ran. */
+  verdict?: Verdict;
   notes: Note[];
   at: string;
   /**
@@ -180,6 +194,32 @@ const NOTES_SCHEMA = {
   },
 } as const;
 
+/** The judgement pass also answers "can this go?" and weighs each note. */
+const JUDGEMENT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['verdict', 'summary', 'notes'],
+  properties: {
+    verdict: { type: 'string', enum: ['ready', 'ready_with_notes', 'another_pass'] },
+    summary: { type: 'string' },
+    notes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'weight', 'item_id', 'text'],
+        properties: {
+          kind: { type: 'string', enum: ['BALANCE', 'REPETITION', 'LENGTH'] },
+          weight: { type: 'string', enum: ['fix', 'consider'] },
+          item_id: { type: ['string', 'null'] },
+          text: { type: 'string' },
+          archive_ref: { type: 'integer' },
+        },
+      },
+    },
+  },
+} as const;
+
 const PROOF_PROMPT = `You are proofreading one issue of The Weekly Thing before it ships.
 
 Report only mechanical errors: typos, doubled words, broken possessives, wrong
@@ -201,29 +241,63 @@ const JUDGEMENT_PROMPT = `You are reading one issue of The Weekly Thing the way 
 it ships. You are not proofreading — mechanical errors are handled separately
 and you should ignore them.
 
-Report on:
+Your first job is a verdict: can this issue go out?
+- "ready": it is good to send as it is. This is the normal answer for a
+  finished issue. An issue that could still be polished is ready.
+- "ready_with_notes": it is good to send, and you have a note or two the
+  editor may like. Nothing you raise stands between the issue and sending.
+- "another_pass": something would genuinely embarrass the issue if it went out
+  as is — a section that contradicts another, a claim that is plainly wrong,
+  a point copied nearly word for word from a recent issue. Use this rarely.
+There is always something more that could be said. That is not a reason to
+hold an issue. The editor reads this more than once a week; a review that
+always finds more is a review the editor stops trusting.
+
+Then the notes, each weighed:
+- "fix": worth doing before it ships. Only these can justify "another_pass".
+- "consider": a fair observation the editor can take or leave.
+Most notes are "consider". Three notes is plenty; zero is a fine answer.
+
+What to notice:
 - BALANCE: a section that overwhelms the issue, or commentary that is thin
   where it matters.
-- REPETITION: a point made in a recent issue, which you are given below. Say
-  which issue, and set archive_ref to its number.
-- LENGTH: how this issue compares to the recent ones in overall size.
+- REPETITION: the same point, made the same way, with nothing added since a
+  recent issue. The newsletter is a weekly conversation, and ideas run across
+  weeks on purpose: returning to a theme, building on an earlier argument,
+  following up a product or story, or holding a conviction over months is the
+  newsletter working, not repeating. Do not note those, and do not suggest
+  referring back to earlier issues. Note repetition only when a reader of the last
+  few issues would think "he said exactly this already". Give at most one
+  REPETITION note, say which issue and set archive_ref to its number. It is
+  "consider" unless the passage is close to a copy.
+- LENGTH: only when this issue is far outside the recent range. Give it as
+  one "consider" note, or say nothing.
 
 Anchor a note to the item id it is about. A note about the issue as a whole
-takes item_id null. Be specific and be sparing: three good observations beat
-ten adequate ones. If the issue reads well, say so and return few notes.
+takes item_id null.
+
+If you are told what an earlier read of this issue said, it has been read
+before and the editor has seen those notes. A note the editor marked done or
+ignored, or left on an item he has not changed, is decided: do not raise it
+again, in any wording, and do not let it count against the verdict. Raise
+something new only if it is genuinely new — not a smaller version of what was
+already said. A second read of an issue whose earlier notes were dealt with
+or decided should usually be "ready".
 
 Write "summary" as two or three sentences to the editor — lead with what is
-strongest in the issue.`;
+strongest in the issue. Do not restate the notes.`;
 
 export interface CallResult {
   summary: string;
   notes: Note[];
+  verdict?: Verdict;
 }
 
 async function callReviewer(
   system: string,
   userText: string,
   effort: 'low' | 'medium' | 'high',
+  schema: typeof NOTES_SCHEMA | typeof JUDGEMENT_SCHEMA = NOTES_SCHEMA,
 ): Promise<CallResult> {
   const parsed = await callJson<CallResult>({
     model: MODEL,
@@ -231,11 +305,67 @@ async function callReviewer(
     system,
     output_config: {
       effort,
-      format: { type: 'json_schema', schema: NOTES_SCHEMA },
+      format: { type: 'json_schema', schema },
     },
     messages: [{ role: 'user', content: userText }],
   } as Anthropic.MessageCreateParamsNonStreaming, { declined: 'the reviewer declined this issue', what: 'the review' });
-  return { summary: parsed.summary ?? '', notes: parsed.notes ?? [] };
+  return { summary: parsed.summary ?? '', notes: parsed.notes ?? [], ...(parsed.verdict ? { verdict: parsed.verdict } : {}) };
+}
+
+/**
+ * The judgement pass's answer, held to what the prompt asks even when the
+ * model drifts: one REPETITION note at most (a "fix" one first), every note
+ * weighed, and a verdict that matches its notes — "another_pass" needs a
+ * "fix" note to stand on, and notes make "ready" into "ready_with_notes".
+ */
+export function settleJudgement(result: CallResult): CallResult {
+  const weighed = result.notes
+    .filter((n) => n.kind !== 'PROOF')
+    .map((n) => ({ ...n, weight: n.weight === 'fix' ? 'fix' as const : 'consider' as const }));
+  const repetition = weighed.filter((n) => n.kind === 'REPETITION')
+    .sort((x, y) => Number(y.weight === 'fix') - Number(x.weight === 'fix'))[0];
+  const notes = weighed.filter((n) => n.kind !== 'REPETITION' || n === repetition);
+  let verdict: Verdict = result.verdict ?? (notes.length ? 'ready_with_notes' : 'ready');
+  if (verdict === 'another_pass' && !notes.some((n) => n.weight === 'fix')) verdict = notes.length ? 'ready_with_notes' : 'ready';
+  if (verdict === 'ready' && notes.length) verdict = 'ready_with_notes';
+  if (verdict === 'ready_with_notes' && !notes.length) verdict = 'ready';
+  return { ...result, notes, verdict };
+}
+
+/** What Jamie did with an earlier note, as the editor's margin knows it. */
+export type Cleared = 'done' | 'ignored';
+
+/**
+ * The previous read's judgement notes, told back to the next read with what
+ * became of each: so a note Jamie decided against is not raised again in new
+ * words, and a second read can say "ready". `then` is the issue as that read
+ * saw it (null when that version is no longer kept, which leaves "changed"
+ * unknown and the note described as still standing).
+ */
+export function previousReadContext(
+  doc: IssueDoc,
+  previous: Review | undefined,
+  then: IssueDoc | null,
+  cleared: ReadonlyMap<number, Cleared>,
+): string {
+  if (!previous) return '';
+  const lines: string[] = [];
+  previous.notes.forEach((n, i) => {
+    if (n.kind === 'PROOF') return;
+    const how = cleared.get(i);
+    let fate: string;
+    if (how === 'done') fate = 'the editor marked it done';
+    else if (how === 'ignored') fate = 'the editor chose to ignore it';
+    else if (n.item_id !== null && !doc.items[n.item_id]) fate = 'the item has since been removed';
+    else if (n.item_id !== null && then?.items[n.item_id] && anchorText(then.items[n.item_id]!) !== anchorText(doc.items[n.item_id]!)) {
+      fate = 'the editor has edited this item since';
+    } else fate = 'the editor has seen it and left it as it is';
+    lines.push(`- ${n.kind} on ${n.item_id ?? 'the issue'}: ${n.text} (${fate})`);
+  });
+  const said = previous.verdict ? ` Its verdict was "${previous.verdict}".` : '';
+  return lines.length
+    ? `\n\nAn earlier read of this issue (${previous.at}) said:${said}\n${lines.join('\n')}`
+    : `\n\nAn earlier read of this issue (${previous.at}) raised no judgement notes.${said}`;
 }
 
 /**
@@ -264,6 +394,10 @@ export interface ReviewRequest {
    * by `only`, or failed — keeps its notes from here rather than losing them.
    */
   previous?: Review;
+  /** The issue as the previous read saw it, to tell which noted items changed since. */
+  previousDoc?: IssueDoc | null;
+  /** What Jamie did with the previous read's notes, by index in `previous.notes`. */
+  cleared?: ReadonlyMap<number, Cleared>;
 }
 
 /**
@@ -297,8 +431,11 @@ export function assembleReview(opts: {
     judgement: judgement ? judgement.summary : previous?.summaries?.judgement,
   };
 
+  const verdict = judgement ? judgement.verdict : previous?.verdict;
+
   return {
     // The judgement summary leads: it is the two sentences to the editor.
+    ...(verdict ? { verdict } : {}),
     summary: [summaries.judgement, summaries.proof].filter(Boolean).join(' '),
     notes: pruneStale(doc, [...proofNotes, ...judgementNotes]),
     at: new Date().toISOString(),
@@ -371,17 +508,20 @@ export async function review(req: ReviewRequest): Promise<Review> {
   if (wantJudgement) {
     const archive = (req.recentIssues ?? []).slice(0, ARCHIVE_ISSUES);
     const context = archive.length
-      ? `\n\nRecent issues, for judging repetition and length:\n\n${archive
+      ? `\n\nRecent issues, for judging repetition and length. Ideas that carry on from these are the newsletter's continuity, not repetition:\n\n${archive
           .map((i) => `--- Issue ${i.number} ---\n${i.rendered}`)
           .join('\n\n')}`
       : '\n\nNo recent issues are available, so judge repetition conservatively.';
 
+    const earlier = previousReadContext(doc, req.previous, req.previousDoc ?? null, req.cleared ?? new Map());
+
     try {
-      judgement = await callReviewer(
+      judgement = settleJudgement(await callReviewer(
         JUDGEMENT_PROMPT,
-        `${issueLine}\n\n${rendered}${context}`,
+        `${issueLine}\n\n${rendered}${context}${earlier}`,
         JUDGEMENT_EFFORT,
-      );
+        JUDGEMENT_SCHEMA,
+      ));
     } catch (err) {
       log.warn(`[review] judgement pass failed: ${(err as Error).message}`);
     }

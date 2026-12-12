@@ -89,6 +89,39 @@ no retrieval infrastructure. Deep archive is Echoes' job, not review's.
 anchors the note to the issue as a whole and it renders in the summary bar rather
 than the margin.
 
+### A verdict, weights, and memory of the last read (2026-12-12)
+
+Jamie, 2026-12-12: "It feels like it will never actually give you a go to
+publish. I could ask it dozens of times and it will always come back with more
+stuff to change", and it "really hammers on repetition… Concepts last over
+multiple weeks… and it can be too sensitive to that." The judgement pass now:
+
+- **Answers whether the issue can go.** `verdict` is `ready`,
+  `ready_with_notes` or `another_pass`, and leads the read bar and the panel
+  ("Ready to send.", "Ready to send once the 2 proof fixes are in.", "Worth
+  another pass before it goes."). The prompt makes `ready` the normal answer
+  for a finished issue. `settleJudgement` holds the answer to its notes:
+  `another_pass` needs a note weighed `fix`, and `ready` with notes becomes
+  `ready_with_notes`. Proofing has no verdict; open PROOF notes are named
+  beside it.
+- **Weighs each note** `fix` or `consider`. `fix` notes are the panel's WORTH
+  YOUR TIME; the rest are ALSO NOTICED. Most are `consider`.
+- **Treats a continuing theme as continuity.** REPETITION is the same point,
+  made the same way, with nothing added. Building on an earlier argument,
+  following a story up, or holding a conviction over weeks is not noted, and
+  the reviewer does not suggest nodding back to earlier issues. At most one
+  REPETITION note per read (enforced in code as well as asked for).
+- **Remembers the last read.** The read is sent the previous review's
+  judgement notes, each with what became of it: marked done or ignored (the
+  editor sends `cleared_for`, the previous review's `at`, and `cleared`,
+  `[{ index, how }]`, since done and ignored live in the browser), item edited
+  since, item removed, or seen and left as it is. A decided note is not raised
+  again in other words, and a second read of an issue whose notes were dealt
+  with should usually be `ready`.
+
+Reviews from before this have no `verdict` or `weight`; the panel then labels
+the first two judgement notes as it did.
+
 ### Anchoring: substrings, never offsets
 
 A note anchors to an item id plus, for `PROOF`, **the exact substring** it is about.
@@ -463,6 +496,9 @@ Claude Code or Codex on otto, or any MCP client on the tailnet.
   rows carry `actor`; `get_timing` adds `wands` (`calls`, `failed`,
   `used`, `waiting_seconds`). Share links are withheld from `data` as from
   the summary.
+- **The review's verdict (1.11.0, 2026-12-12).** `get_review` carries
+  `verdict` (`ready`, `ready_with_notes`, `another_pass`) and each judgement
+  note its `weight` (`fix` or `consider`). Reviews from before have neither.
 - **The Haiku waits on Notable and Journal (1.10.1, 2026-12-06).** Briefly
   is no longer one of its inputs, so an empty Haiku's `waiting_on` never
   names it, and the server instructions and `finish_draft` say so.

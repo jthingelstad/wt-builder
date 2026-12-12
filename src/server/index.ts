@@ -1580,6 +1580,18 @@ const routes: Route[] = [
       .slice(0, editorial.ARCHIVE_ISSUES)
       .map((r) => ({ number: r.number, rendered: render(r.doc, 'website') }));
 
+    // What Jamie did with the last read's notes (the margin's done and
+    // ignored live in the browser), and the issue as that read saw it: the
+    // next read is told both, so a decided note is not raised again.
+    const previous = doc.review as editorial.Review | undefined;
+    const cleared = new Map<number, editorial.Cleared>();
+    if (previous && b.cleared_for === previous.at && Array.isArray(b.cleared)) {
+      for (const c of b.cleared as { index?: unknown; how?: unknown }[]) {
+        if (Number.isInteger(c?.index) && (c.how === 'done' || c.how === 'ignored')) cleared.set(c.index as number, c.how);
+      }
+    }
+    const previousDoc = previous?.at ? store.versionWithReview(id!, previous.at)?.doc ?? null : null;
+
     const started = Date.now();
     const result = await editorial.review({
       doc,
@@ -1587,7 +1599,9 @@ const routes: Route[] = [
       only: b.only,
       // The review being replaced: a pass that does not run this time keeps
       // its notes from here instead of losing them.
-      previous: doc.review as editorial.Review | undefined,
+      previous,
+      previousDoc,
+      cleared,
     });
     const ms = Date.now() - started;
     return {
