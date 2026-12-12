@@ -71,6 +71,15 @@ describe('the website check reads the page for hotlinks', () => {
     ]);
   });
 
+  it("leaves the template's avatar alone: no send can move it", async () => {
+    site(page([
+      '<div class="issue-byline"><img src="https://avatars.micro.blog/avatars/2025/14/1545.jpg" class="issue-byline-avatar"></div>',
+      '<p><img src="https://files.thingelstad.com/weekly-thing/357/a.jpg" alt=""></p>',
+    ].join('')));
+    const { checks } = await verifyWebsite(doc);
+    expect(checks.find((c) => c.label === 'No hotlinks')?.ok).toBe(true);
+  });
+
   it('passes when every image is on the CDN or the site itself', async () => {
     site(page('<p><img src="https://files.thingelstad.com/weekly-thing/350/a.jpg" alt=""></p>'));
     const { checks } = await verifyWebsite(doc);

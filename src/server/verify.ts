@@ -193,8 +193,17 @@ const DEPLOY_RECHECK_MS = 5 * MINUTE;
  * first send once rendered the copy read before the rehost and shipped each
  * new Journal photo as the Micro.blog original (review 2026-09-27 §2.2).
  */
+/**
+ * The site template's own images, which no send can move: the byline and
+ * footer avatar is the owner's Micro.blog avatar (weekly.thingelstad.com
+ * `apps/site/_data/sites.json`). WT356 and WT357 both verified with "re-send
+ * the website" for it. Journal originals are on www.thingelstad.com, never
+ * here, so a real hotlink still warns.
+ */
+const TEMPLATE_HOSTS = ['avatars.micro.blog'];
+
 export function hotlinks(html: string): string[] {
-  const own = new Set([CDN_HOST, new URL(ISSUE_URL_BASE).hostname]);
+  const own = new Set([CDN_HOST, new URL(ISSUE_URL_BASE).hostname, ...TEMPLATE_HOSTS]);
   const out: string[] = [];
   for (const m of html.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
     const src = (m[1] ?? m[2] ?? '').replace(/&amp;/g, '&');
