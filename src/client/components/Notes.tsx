@@ -29,6 +29,8 @@ export interface Note {
   /** Which occurrence of `was`, 1 for the first, where it occurs more than once. */
   nth?: number;
   archive_ref?: number;
+  /** Judgement notes: worth fixing before it ships, or Jamie's to take or leave. */
+  weight?: 'fix' | 'consider';
 }
 
 /** The gap held between a note's bottom and the next note's top. */
@@ -126,6 +128,7 @@ export function Notes({ notes, host, onDone, onIgnore, onShowMe, selected, fixAt
             <div class="note-inner">
               <div class="note-head">
                 <span class={`note-badge ${badge.cls}`}>{badge.label}</span>
+                {note.weight && <span class={`note-weight ${note.weight}`}>{note.weight === 'fix' ? 'WORTH FIXING' : 'CONSIDER'}</span>}
                 <span class="note-spacer" />
                 <button class="note-act done" title="Done" aria-label="Mark this note done"
                   onClick={() => onDone(i)}>

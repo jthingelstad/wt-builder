@@ -847,7 +847,9 @@ note swaps to the inspector and leaves a `← Review` button (`#fdf9ee` / `1px #
 3. **Staleness row** — 11.5px `#9a9a9a` ("Read from this draft." / "You have edited 3
    things since this read.") + **Read again**, above a `1px #f0efec` rule.
 4. **`WHAT'S WORKING`** — mono label in `#2f7d4f`, then one or two lines at 13px/1.6.
-5. **Note groups**, in order: `PROOF`, `WORTH YOUR TIME` (max 2), `ALSO NOTICED`. Group
+4a. **Verdict** (2026-12-12) — the same line as the summary bar's, above `WHAT'S WORKING`.
+5. **Note groups**, in order: `PROOF`, `WORTH YOUR TIME` (the notes weighed `fix`;
+   before 2026-12-12, the first two), `ALSO NOTICED`. Group
    header is mono 9.5px/.08em + a faint count.
 6. **A note** — `padding: 10px 12px`, `margin: 0 -12px`, radius 8px. Header row: a mono
    9px kind badge (`PROOF` amber on `#fdf9ee`, `ARCHIVE` blue on `#f3f6fb`, `RHYTHM` /
@@ -879,7 +881,10 @@ the reading column and spans the editorial margin too. Mono `EDITORIAL / READ` i
 
 - **While running** — "Reading the issue…" and four inline check items with 6px dots:
   Balance and rhythm, Against the archive, Length, Proofing. ~1600 ms.
-- **Done** — `WHAT'S WORKING` prose at 13.5px/1.6, then the count line at 11.5px
+- **Done** — the verdict line (2026-12-12), 13.5px/600, green for "Ready to send."
+  (with "once the N proof fixes are in" while any are open, and "The other notes are
+  yours to take or leave." for `ready_with_notes`) or amber for "Worth another pass
+  before it goes."; then `WHAT'S WORKING` prose at 13.5px/1.6, then the count line at 11.5px
   `#a07a1f` (`9 notes in the margin · 3 proof · 2 worth your time · read from this
   draft`), then **Read again** and **Done** buttons.
 - **Empty** — "Nothing worth raising." / "That is everything cleared." after dismissals,
@@ -888,7 +893,8 @@ the reading column and spans the editorial margin too. Mono `EDITORIAL / READ` i
 **A margin note** — a 4px dot on the card's edge, a 12px hairline leader, then
 `border-left: 2px solid <kind>`, `padding-left: 9px`, radius `0 5px 5px 0`; *worth your
 time* notes get a `#fdfcf8` ground. Header row: mono 8.5px kind label in the kind colour,
-then two 18×18 actions — **`check` done** (hover green) and **`ban` ignore** (hover grey).
+then the weight in the same mono (`WORTH FIXING` in ink, `CONSIDER` in `--muted`; judgement
+notes from 2026-12-12), then two 18×18 actions — **`check` done** (hover green) and **`ban` ignore** (hover grey).
 Body 11.5px/1.5 `#4a4a4a` with `text-wrap: pretty`. Proof notes add a mono 10.5px
 `was → now` line — strikethrough terracotta, arrow, green. Archive notes add a
 `WT346` + `external-link` link. A proof note with a fix adds an amber `Apply`
@@ -1122,8 +1128,9 @@ from the current draft on every render, so **fixing a typo removes its note with
 re-running the review**, and a note whose anchor is deleted or held out disappears with
 it. Notes are observation-only: no replacement prose for the issue's own text, no
 accept-to-apply. The only action on a note is ✓ (done with it). Two classes — mechanical
-`PROOF` and judgment `RHYTHM` / `ARCHIVE` / `LENGTH` — with at most two judgment notes
-marked *worth your time*. Advisory only: never in the Ready checklist, never a gate.
+`PROOF` and judgment `RHYTHM` / `ARCHIVE` / `LENGTH` — each judgment note weighed
+*worth fixing* or *consider*, and a verdict on whether the issue can go
+(`docs/service-contracts.md`, 2026-12-12). Advisory only: never in the Ready checklist, never a gate.
 Reads the website edition.
 
 **Generation.** One pattern for Haiku, Membership, and link descriptions (Echoes

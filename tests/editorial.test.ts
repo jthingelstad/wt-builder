@@ -10,7 +10,7 @@ import {
   ECHOES_CALENDAR_LABEL, ECHOES_MAX_ANCHORS, draft, echoGrounding, echoesCalendarAnchor,
   echoesCalendarRetrieval, echoesRetrieval, normalizeUrl, passageContext, placeAlts,
   assembleReview, campaignFacts, candidateCount, echoesAnchors, issueExcerpt,
-  poolEchoPassages, pruneStale,
+  poolEchoPassages, previousReadContext, pruneStale, settleJudgement,
   type AnchoredPassages, type Note, type Review,
 } from '../src/server/editorial.ts';
 
@@ -610,5 +610,83 @@ describe('the Membership prompt (persona, 2026-11-03)', () => {
     const prompt = DRAFT_PROMPTS.membership!.replace(/\s+/g, ' ');
     expect(prompt).not.toMatch(/\$\d/);
     expect(prompt).toContain('Never mention a one-time gift');
+  });
+});
+
+describe('the judgement pass answers whether the issue can go (2026-12-12)', () => {
+  const rep = (n: number, weight?: 'fix' | 'consider'): Note => ({
+    kind: 'REPETITION', item_id: 'intro-1', text: `Said in ${n}.`, archive_ref: n, ...(weight ? { weight } : {}),
+  });
+
+  it('keeps one REPETITION note, a fix one first', () => {
+    const r = settleJudgement({ summary: '', verdict: 'ready_with_notes', notes: [rep(355, 'consider'), rep(354, 'fix'), rep(350, 'consider')] });
+    expect(r.notes.map((n) => n.archive_ref)).toEqual([354]);
+  });
+
+  it('weighs an unweighed note as consider', () => {
+    const r = settleJudgement({ summary: '', verdict: 'ready_with_notes', notes: [{ kind: 'BALANCE', item_id: null, text: 'Heavy.' }] });
+    expect(r.notes[0]!.weight).toBe('consider');
+  });
+
+  it('another pass needs a note worth fixing to stand on', () => {
+    const r = settleJudgement({ summary: '', verdict: 'another_pass', notes: [rep(355, 'consider')] });
+    expect(r.verdict).toBe('ready_with_notes');
+    expect(settleJudgement({ summary: '', verdict: 'another_pass', notes: [] }).verdict).toBe('ready');
+    expect(settleJudgement({ summary: '', verdict: 'another_pass', notes: [rep(355, 'fix')] }).verdict).toBe('another_pass');
+  });
+
+  it('the verdict matches whether there are notes at all', () => {
+    expect(settleJudgement({ summary: '', verdict: 'ready', notes: [rep(355, 'consider')] }).verdict).toBe('ready_with_notes');
+    expect(settleJudgement({ summary: '', verdict: 'ready_with_notes', notes: [] }).verdict).toBe('ready');
+  });
+
+  it('drops a PROOF note the judgement pass should not have made', () => {
+    const r = settleJudgement({ summary: '', verdict: 'ready', notes: [{ kind: 'PROOF', item_id: 'intro-1', text: 'x', was: 'a', now: 'b' }] });
+    expect(r.notes).toEqual([]);
+    expect(r.verdict).toBe('ready');
+  });
+
+  it('a review carries the verdict of the pass that gave it, or the last one', () => {
+    const ran = assembleReview({ doc, proof: null, judgement: { summary: 'Good.', notes: [], verdict: 'ready' } });
+    expect(ran.verdict).toBe('ready');
+    const kept = assembleReview({ doc, proof: { summary: 'Clean.', notes: [] }, judgement: null, previous: ran });
+    expect(kept.verdict).toBe('ready');
+  });
+});
+
+describe('the next read is told what became of the last one', () => {
+  const itemId = Object.keys(doc.items).find((k) => k.startsWith('intro')) ?? Object.keys(doc.items)[0]!;
+  const previous: Review = {
+    summary: '',
+    verdict: 'ready_with_notes',
+    notes: [
+      { kind: 'PROOF', item_id: itemId, text: 'Typo.', was: 'x', now: 'y' },
+      { kind: 'REPETITION', item_id: itemId, text: 'Said in 355.', archive_ref: 355, weight: 'consider' },
+      { kind: 'LENGTH', item_id: null, text: 'Light issue.', weight: 'consider' },
+      { kind: 'BALANCE', item_id: 'gone-item', text: 'Thin.', weight: 'consider' },
+    ],
+    at: '2026-12-12T12:00:00Z',
+    passes: { proof: true, judgement: true },
+  };
+
+  it('names each judgement note with what the editor did, and leaves proofing out', () => {
+    const text = previousReadContext(doc, previous, doc, new Map([[2, 'ignored' as const]]));
+    expect(text).toContain('Its verdict was "ready_with_notes"');
+    expect(text).not.toContain('Typo.');
+    expect(text).toContain('Said in 355. (the editor has seen it and left it as it is)');
+    expect(text).toContain('Light issue. (the editor chose to ignore it)');
+    expect(text).toContain('Thin. (the item has since been removed)');
+  });
+
+  it('says when the item was edited since the read', () => {
+    const then = structuredClone(doc);
+    const item = then.items[itemId]!;
+    item.body = `${String(item.body ?? '')} and some words since cut`;
+    const text = previousReadContext(doc, previous, then, new Map());
+    expect(text).toContain('Said in 355. (the editor has edited this item since)');
+  });
+
+  it('a first read is told nothing', () => {
+    expect(previousReadContext(doc, undefined, null, new Map())).toBe('');
   });
 });
