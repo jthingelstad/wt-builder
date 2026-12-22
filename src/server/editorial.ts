@@ -26,7 +26,7 @@ import * as pinboard from './integrations/pinboard.ts';
 import { fetchPublic, readCapped } from './integrations/page.ts';
 import { linkedBeforeText, type LinkedBefore } from './linked-before.ts';
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-opus-5-6';
 
 /**
  * The contract asks for temperature 0 on the proof pass. Claude Opus 5 rejects
@@ -126,6 +126,9 @@ export async function callJson<T>(
       throw new Error(`${say.what} ran out of room — try again`);
     case 'model_context_window_exceeded':
       throw new Error(`${say.what} had more to read than the model can hold`);
+    case 'schema_enforcement_failed' as string:
+      // Opus 5.6: the answer never matched the schema, so none of it is read.
+      throw new Error(`${say.what} came back unreadable — try again`);
     default:
       break;
   }

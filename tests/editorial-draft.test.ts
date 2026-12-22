@@ -234,6 +234,9 @@ describe('every model call says why it failed', () => {
     await expect(callJson({ model: 'm', max_tokens: 1, messages: [] }, say)).rejects.toThrow('the drafting service declined this request');
     create.mockResolvedValueOnce({ stop_reason: 'end_turn', stop_details: null, content: [{ type: 'text', text: 'not json' }] });
     await expect(callJson({ model: 'm', max_tokens: 1, messages: [] }, say)).rejects.toThrow('the draft came back unreadable — try again');
+    // Whole, valid JSON that the API says never matched the schema is not an answer.
+    create.mockResolvedValueOnce({ stop_reason: 'schema_enforcement_failed', stop_details: null, content: [{ type: 'text', text: '{"candidates":[]}' }] });
+    await expect(callJson({ model: 'm', max_tokens: 1, messages: [] }, say)).rejects.toThrow('the draft came back unreadable — try again');
   });
 
   it('each wand reports running out of room, not a JSON parse error', async () => {
