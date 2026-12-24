@@ -318,7 +318,11 @@ finished, what is half-finished, and what has never run.
   sites, a line counting the rest, and the link; for the blog, the same in
   Markdown, ending on a link to the issue (a pre-Builder record: its dek). The share wand was removed the same day (its route
   `…/draft` answers 404). A blog share starts titled as the email was
-  (`subjectFor`, "WT352 — …").
+  (`subjectFor`, "WT352 — …"). `…/post` first reads the blog (`findPost`,
+  2026-12-24): a post with the same title and words, made since the share was
+  started and claimed by no other share, is one an earlier try made before
+  its answer was lost, so the share takes its URL and nothing new is posted.
+  A blog that cannot be read is a 502 and nothing is posted.
   The Micro.blog sweep skips every post a share recorded, by URL
   (`sharedBlogUrls`), never by category. Routes: `GET /api/shares`,
   `GET|POST /api/issues/:id/shares`, `PATCH|DELETE …/shares/:sid`,
@@ -344,7 +348,9 @@ finished, what is half-finished, and what has never run.
   from that request; title and dek still save. `POST …/sweep` refuses a
   non-draft before it fetches, and drops a scan that finds the issue
   published when it lands. The panel shows the three as facts and offers no
-  Re-scan. A renumber had forked the site page, emails.json, the feed and
+  Re-scan. A scan that could not read Pinboard or Micro.blog names it in
+  `report.unread`, the editor's message and the event log (2026-12-24); it
+  had looked like a quiet week. A renumber had forked the site page, emails.json, the feed and
   the archive on the next re-send. Review 2026-09-27, §2.5.
 - **Creating an issue never replaces one** (2026-09-28) — `POST /api/issues`
   inserts only (`createIssueRow`): an issue's id is `wt<N>` for life and a
@@ -353,13 +359,15 @@ finished, what is half-finished, and what has never run.
   is that 409; any other constraint failure is an error, not "already
   exists". Review 2026-09-27, §1.1. Nor is a second issue dated the same
   Saturday (2026-09-28): the create is a 409 naming the issue that holds
-  the date, and the new-issue sheet says so and disables Create. With no
+  the date, and the new-issue sheet says so and disables Create; settings
+  refuse to move an issue onto one the same way (2026-12-24). With no
   date given the service, like the sheet, dates it the Saturday after the
   latest issue, and never a Saturday already past. On send day the default
   had been the issue just sent. Review 2026-09-27, §3.
 - **Write-back compare-and-set** (2026-08-30) — before replacing a bookmark
   or post, write-back fetches the record and refuses with `conflict` when it
-  no longer matches the sweep's snapshot (or `gone` when deleted), so an
+  no longer matches the sweep's snapshot (or `gone` when deleted; a field
+  that already holds the item's own words is no conflict, 2026-12-24), so an
   edit made at the source between scans can never be silently overwritten.
   A read that fails writes nothing: the item is `failed` ("could not read
   the bookmark first — your edit is kept") until Retry (2026-09-28, review
@@ -551,7 +559,9 @@ finished, what is half-finished, and what has never run.
   confirm): Pinboard `posts/add` at the new URL with every field of the old
   record (title, extended, tags, date, toread, shared; `replace=no`, and
   refused if a bookmark is already there), then `posts/delete` of the old,
-  and the item's `source_url`/`source_id` follow. A delete that fails is
+  and the item's `source_url`/`source_id` follow. The move holds the item's
+  place in its write queue (2026-12-24), so an edit made meanwhile is written
+  at the new URL; one whose turn comes after bed is a 423. A delete that fails is
   reported, not retried. The **website** and **Buttondown** legs check any
   link not yet checked before they go and refuse with
   `409 dead_links` while a dead link is not kept: the Send card's action

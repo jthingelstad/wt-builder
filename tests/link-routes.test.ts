@@ -409,6 +409,33 @@ describe('POST /items/:id/move-bookmark', () => {
     expect(store.getIssue(id)!.doc.items['link-one']).toMatchObject({ source_url: FULL, sync_state: 'synced', commentary: 'Edited meanwhile.' });
   });
 
+  it('a move whose turn comes after the issue is put to bed moves nothing', async () => {
+    const id = await draft(990198);
+    await post(`/api/issues/${id}/links/check`);
+    await post(`/api/issues/${id}/items/link-one/link`, { action: 'use' });
+    const answer = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let reached!: () => void;
+    const deleting = new Promise<void>((r) => { reached = r; });
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes('/posts/delete')) { reached(); await held; }
+      return answer(input, init);
+    });
+    const first = post(`/api/issues/${id}/items/link-one/move-bookmark`);
+    await deleting;
+    const second = realFetch(`${base}/api/issues/${id}/items/link-one/move-bookmark`, { method: 'POST', body: '{}' });
+    // Through the door before bed: a request answered later was let in now.
+    await realFetch(`${base}/api/issues/${id}`);
+    const doc = store.getIssue(id)!.doc;
+    doc.issue.put_to_bed_at = new Date().toISOString();
+    store.saveIssue(doc);
+    release();
+    await first;
+    expect((await second).status).toBe(423);
+    expect(calls.filter((c) => c.path === '/posts/add')).toHaveLength(1);
+  });
+
   it('says so when the old bookmark could not be deleted', async () => {
     const id = await draft(990109);
     await post(`/api/issues/${id}/links/check`);
