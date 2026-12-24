@@ -351,3 +351,41 @@ describe('a Micro.blog draft is never swept', () => {
     }
   });
 });
+
+describe('finding the draft an earlier attempt left on Buttondown', () => {
+  async function find(n: number, results: unknown[]) {
+    const { credentials } = await import('../src/server/config.ts');
+    const { findDraft } = await import('../src/server/integrations/buttondown.ts');
+    const prior = credentials.buttondownKey;
+    credentials.buttondownKey = 'test-key';
+    const asked: { url: string; method?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      asked.push({ url: String(url), method: init?.method });
+      return Response.json({ results, count: results.length });
+    }));
+    try {
+      return { id: await findDraft(n), asked };
+    } finally {
+      vi.unstubAllGlobals();
+      credentials.buttondownKey = prior;
+    }
+  }
+
+  it("takes the newest draft whose subject is this issue's, and only reads", async () => {
+    const { id, asked } = await find(35, [
+      { id: 'em-other', subject: 'WT350 — Another issue', status: 'draft' },
+      { id: 'em-talk', subject: 'Notes on WT35', status: 'draft' },
+      { id: 'em-gone', subject: 'WT35 — Title', status: 'deleted' },
+      { id: 'em-new', subject: 'WT35 — Title', status: 'draft' },
+      { id: 'em-old', subject: 'WT35 — Title', status: 'draft' },
+    ]);
+    expect(id).toBe('em-new');
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.method).toBe('GET');
+    expect(asked[0]!.url).toContain('/emails?status=draft&subject=WT35&ordering=-creation_date');
+  });
+
+  it('says so when there is none', async () => {
+    expect((await find(35, [])).id).toBeUndefined();
+  });
+});

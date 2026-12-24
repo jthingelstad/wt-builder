@@ -39,6 +39,9 @@ const h = vi.hoisted(() => ({
   rehostFails: null as Error | null,
   /** What Buttondown says the email is, when the leg reads it first. */
   emailStatus: 'draft' as string | Error,
+  /** The draft Buttondown holds for the issue, when the leg goes looking for one. */
+  found: undefined as string | undefined | Error,
+  looked: 0,
   /** The Buttondown check, when a test wants one to run; otherwise no leg is verified. */
   verifier: null as null | (() => Promise<{ checks: { label: string; ok: boolean | null; detail: string }[]; remote_status?: string }>),
   verifyCalls: 0,
@@ -73,6 +76,11 @@ vi.mock('../src/server/integrations/buttondown.ts', async (importOriginal) => {
     getEmail: vi.fn(async () => {
       if (h.emailStatus instanceof Error) throw h.emailStatus;
       return { subject: '', status: h.emailStatus, body: '' };
+    }),
+    findDraft: vi.fn(async () => {
+      h.looked++;
+      if (h.found instanceof Error) throw h.found;
+      return h.found;
     }),
     updateDraft: vi.fn(async (id: string, subject: string) => {
       h.drafts.push({ op: 'update', id, subject });
@@ -138,6 +146,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 
 const { server, failInterruptedSends, HttpError } = await import('../src/server/index.ts');
 const store = await import('../src/server/db.ts');
+const { ButtondownError } = await import('../src/server/integrations/buttondown.ts');
 
 let base = '';
 
@@ -157,6 +166,8 @@ afterEach(() => {
   h.rehostGate = null;
   h.rehostFails = null;
   h.emailStatus = 'draft';
+  h.found = undefined;
+  h.looked = 0;
 });
 
 afterAll(async () => {
@@ -432,6 +443,56 @@ describe('a leg is in flight from the moment it passes the guard', () => {
   });
 });
 
+describe('a retry finds the draft an earlier attempt made', () => {
+  it('a first send does not look', async () => {
+    const id = issue(990430);
+    expect((await send(id, 'buttondown')).status).toBe(200);
+    expect(h.looked).toBe(0);
+    store.deleteIssue(id);
+  });
+
+  it('a create whose answer was lost: the retry updates that draft and makes no second one', async () => {
+    const id = issue(990431);
+    h.draftFails = new Error('The operation was aborted due to timeout');
+    expect((await send(id, 'buttondown')).status).toBe(502);
+    h.draftFails = null;
+    h.drafts.length = 0;
+    h.found = 'em-lost';
+    expect((await send(id, 'buttondown')).status).toBe(200);
+    expect(h.drafts).toEqual([expect.objectContaining({ op: 'update', id: 'em-lost' })]);
+    expect(legOf(id, 'buttondown')).toMatchObject({ status: 'sent', external_id: 'em-lost' });
+    store.deleteIssue(id);
+  });
+
+  it('when Buttondown cannot be asked, the retry fails and creates nothing', async () => {
+    const id = issue(990432);
+    store.recordSend(id, 'buttondown', { status: 'failed', at: minutesAgo(1), error: 'interrupted by a restart' });
+    h.found = new Error('Buttondown /emails failed: 503');
+    expect((await send(id, 'buttondown')).status).toBe(502);
+    expect(h.drafts).toHaveLength(0);
+    store.deleteIssue(id);
+  });
+});
+
+describe('a re-send is checked even while the last send still is', () => {
+  it('the new check replaces the old one, whose answer is dropped', async () => {
+    const id = issue(990433);
+    let answerOld!: () => void;
+    const held = new Promise<void>((r) => { answerOld = r; });
+    const calls = h.verifyCalls;
+    h.verifier = async () => { await held; return { checks: [{ label: 'Old', ok: false, detail: 'the first send' }] }; };
+    expect((await send(id, 'buttondown')).status).toBe(200);
+    await until(() => h.verifyCalls === calls + 1);
+    h.verifier = async () => ({ checks: [{ label: 'New', ok: true, detail: 'the second' }] });
+    expect((await send(id, 'buttondown')).status).toBe(200);
+    await until(() => store.getIssue(id)!.doc.verify!.buttondown!.status === 'passed');
+    answerOld();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(store.getIssue(id)!.doc.verify!.buttondown).toMatchObject({ status: 'passed', checks: [{ label: 'New' }] });
+    store.deleteIssue(id);
+  });
+});
+
 describe('a restart strands no leg in sending', () => {
   it('boot turns every persisted sending into failed, keeping the last good send', () => {
     const id = issue(990425);
@@ -493,6 +554,8 @@ describe('Buttondown is asked what the email is before it is changed', () => {
       const { id, before } = await sentOnce(990510 + i);
       const events = store.listEvents(id).length;
       h.emailStatus = status;
+      // The card's ask names the status the issue had recorded.
+      store.recordVerify(id, 'buttondown', { status: 'passed', at: '2026-09-26T15:00:00Z', checks: [], remote_status: status });
       const res = await send(id, 'buttondown', '?force=1');
       expect(res.status).toBe(200);
       expect(h.drafts).toEqual([expect.objectContaining({ op: 'update', id: (before as { external_id: string }).external_id })]);
@@ -502,6 +565,28 @@ describe('Buttondown is asked what the email is before it is changed', () => {
       expect(logged).toContainEqual(expect.stringMatching(new RegExp(`^Send finished in .+ — buttondown \\(updated while "${status}", by override; status unchanged\\)$`)));
       store.deleteIssue(id);
     });
+  });
+
+  it('a status the card never showed is refused even with force, and the next one passes', async () => {
+    const { id } = await sentOnce(990517);
+    h.emailStatus = 'scheduled';
+    const first = await send(id, 'buttondown', '?force=1');
+    expect(first.status).toBe(409);
+    expect(first.body.code).toBe('not_draft');
+    expect(h.drafts).toHaveLength(0);
+    expect((await send(id, 'buttondown', '?force=1')).status).toBe(200);
+    store.deleteIssue(id);
+  });
+
+  it.each([
+    ['answers 404', () => new ButtondownError('Buttondown /emails/em-1 failed: 404', 404)],
+    ['says deleted', () => 'deleted'],
+  ])('a draft deleted in Buttondown (%s) is replaced by a new one, not failed forever', async (_name, status) => {
+    const { id } = await sentOnce(990518);
+    h.emailStatus = status();
+    expect((await send(id, 'buttondown')).status).toBe(200);
+    expect(h.drafts).toEqual([expect.objectContaining({ op: 'create' })]);
+    store.deleteIssue(id);
   });
 
   it('draft, with force=1: an ordinary update, and no override logged', async () => {

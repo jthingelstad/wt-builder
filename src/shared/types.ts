@@ -280,6 +280,13 @@ export interface SendState {
   /** The podcast leg's audio record: the fields the website page embeds. */
   audio?: Record<string, unknown>;
   /**
+   * When the website leg's commit was made, as GitHub dates it. The site's
+   * sitemap carries the same moment once that commit has deployed, which is
+   * how the check tells this send's page from the build before it. A re-send
+   * that changed nothing keeps the last one's.
+   */
+  committed_at?: string;
+  /**
    * The leg's last successful send, carried through `sending` and `failed`
    * (`recordSend` does it, for every leg). A failed podcast re-render once
    * erased the episode's audio record, and a `sending` Buttondown leg lost

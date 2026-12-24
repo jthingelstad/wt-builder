@@ -65,6 +65,10 @@ const central = (iso: string) => new Date(iso).toLocaleString('en-US', {
   timeZone: 'America/Chicago', weekday: 'short', hour: 'numeric', minute: '2-digit',
 });
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
+/** Where one rendered take is kept while it is heard: its own directory, never one shared with another take. */
+export const takeDir = (issueNumber: number, base: string) => join(ROOT, 'tmp', 'verify', `wt${issueNumber}`, base);
+
+export const SITEMAP = 'https://weekly.thingelstad.com/sitemap.xml';
 export const FEED = 'https://weekly.thingelstad.com/podcast.xml';
 
 interface PodcastAudio {
@@ -142,9 +146,14 @@ export async function verifyPodcast(doc: IssueDoc): Promise<VerifyCheck[]> {
   // 4. Listen: whisper hears the episode and every cue is matched to what
   // was said inside its window (backfill/assess.py, the back catalogue's own
   // listening). A cue that does not match is heard again on its own.
-  const dir = join(ROOT, 'tmp', 'verify', `wt${doc.issue.number}`);
-  mkdirSync(dir, { recursive: true });
+  //
+  // Each take has its own directory: assess.py listens to the last mp3 by
+  // name in the one it is given, and names carry a hash, not an order. In a
+  // directory per issue WT356's second take was never heard: the first
+  // one's name sorted after it, and its answer was recorded for the new one.
   const base = a.audio_url.split('/').pop()!.replace(/\.mp3$/, '');
+  const dir = takeDir(doc.issue.number, base);
+  mkdirSync(dir, { recursive: true });
   for (const [url, ext] of [[a.audio_url, 'mp3'], [a.audio_transcript_url, 'vtt']] as const) {
     const res = await fetch(url!, { signal: AbortSignal.timeout(180_000) });
     writeFileSync(join(dir, `${base}.${ext}`), Buffer.from(await res.arrayBuffer()));
@@ -221,6 +230,20 @@ export function hotlinks(html: string): string[] {
 const escaped = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const carries = (html: string, s: string) => html.includes(s) || html.includes(escaped(s)) || html.includes(s.replace(/'/g, '&#x27;')) || html.includes(s.replace(/'/g, '’'));
 
+/**
+ * Has the site deployed the commit this send made? Its sitemap dates each
+ * issue by the last commit to that issue's page
+ * (weekly.thingelstad.com `apps/site/_data/issueEdited.js`), so the new
+ * date appears with the new build and not before. True when there is no
+ * commit to wait for: a send from before `committed_at` was kept.
+ */
+async function deployed(n: number, committedAt: string | undefined): Promise<boolean> {
+  if (!committedAt) return true;
+  const { text } = await fetchText(SITEMAP);
+  const at = text.match(new RegExp(`<loc>[^<]*/archive/${n}/</loc>\\s*<lastmod>([^<]+)</lastmod>`))?.[1];
+  return at !== undefined && Date.parse(at) >= Date.parse(committedAt);
+}
+
 export async function verifyWebsite(doc: IssueDoc, opts: { wait?: boolean } = {}): Promise<VerifyOutcome> {
   const n = doc.issue.number;
   const pageUrl = `${ISSUE_URL_BASE}${n}/`;
@@ -232,20 +255,31 @@ export async function verifyWebsite(doc: IssueDoc, opts: { wait?: boolean } = {}
   // title alone cannot say so — the previous build carries it too, and a
   // re-send after a podcast re-run was judged on the old page and told to
   // re-send (review 2026-09-27 §2.3). When the page embeds audio, this
-  // send's audio file is what marks the new deploy.
+  // send's audio file marks the new deploy; and a re-send that changed only
+  // text, where the audio is the same, is told by the commit's date in the
+  // sitemap. Without that WT355's re-send was verified half a second after
+  // its commit, on the page from before it.
+  const committedAt = lastSent(doc.sends?.website)?.committed_at;
   const landed = (p: { status: number; text: string }) =>
     p.status === 200 && carries(p.text, doc.issue.title) && (!file || p.text.includes(file));
+  // The sitemap is asked first: a page read after it says so is the new one.
+  let live = await deployed(n, committedAt);
   let page = await fetchText(pageUrl);
   const deadline = Date.now() + (opts.wait ? DEPLOY_WAIT_MS : 0);
-  while (!landed(page) && Date.now() < deadline) {
+  while (!(live && landed(page)) && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, DEPLOY_POLL_MS));
+    // The deploy uploads the sitemap before the pages, so the page is read
+    // one poll after the sitemap first shows the commit.
+    const was = live;
+    live ||= await deployed(n, committedAt);
+    if (live && !was) await new Promise((r) => setTimeout(r, DEPLOY_POLL_MS));
     page = await fetchText(pageUrl);
   }
   // Not this send's yet, and the send is recent: the site is still
   // building. That is waiting, looked at again on its own, like a scheduled
   // email or an archive not yet indexed — not a problem.
   const sentAt = Date.parse(lastSent(doc.sends?.website)?.at ?? '');
-  if (!landed(page) && Number.isFinite(sentAt) && Date.now() - sentAt < DEPLOY_PATIENCE_MS) {
+  if (!(live && landed(page)) && Number.isFinite(sentAt) && Date.now() - sentAt < DEPLOY_PATIENCE_MS) {
     return {
       checks: [warn('Page live', page.status !== 200
         ? `${pageUrl.replace('https://', '')} answers HTTP ${page.status} — the site is still deploying this send; checked again in 5 minutes.`
@@ -256,7 +290,9 @@ export async function verifyWebsite(doc: IssueDoc, opts: { wait?: boolean } = {}
   if (page.status !== 200) {
     return { checks: [fail('Page live', `${pageUrl} answers HTTP ${page.status}${opts.wait ? ' after waiting for the deploy' : ''} — check the site's build.`)] };
   }
-  checks.push(carries(page.text, doc.issue.title)
+  checks.push(!live
+    ? fail('Page live', `${pageUrl.replace('https://', '')} is up, but the site's sitemap does not show this send's commit, so readers may still have the version before it. Check the site's build.`)
+    : carries(page.text, doc.issue.title)
     ? pass('Page live', `${pageUrl.replace('https://', '')} is up with "${doc.issue.title}"`)
     : fail('Page live', `${pageUrl} is up but does not carry "${doc.issue.title}" — an older build may still be serving.`));
 

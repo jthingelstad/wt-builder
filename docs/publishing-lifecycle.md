@@ -119,7 +119,17 @@ again, a scheduled one stays scheduled and sends the new text, one going out
 races the delivery. The update is the same PATCH as a draft's, subject and body
 and never a status, so no override schedules or sends. The event log says
 "Override — buttondown: …" and "updated while "…", by override; status
-unchanged".
+unchanged". Since 2026-12-24 force passes only the status the issue had recorded,
+the one the confirm named: an email that has moved on since is refused once, which
+records it, and the next click says what it is now.
+
+*A draft that is missing (2026-12-24).* A draft deleted in Buttondown (404, or
+status `deleted`) used to fail every send of the leg from then on; the leg makes a
+new one. And when an attempt ended with no draft on record (the create timed out, or
+the service restarted), the retry looks for the issue's draft by its subject before
+it creates, so an answer lost after the draft was made does not leave two. If
+Buttondown cannot be asked, the leg fails and creates nothing. A first send never
+looks.
 
 The podcast's first step is a gate: the script must be approved before the leg
 runs. The server holds it too (2026-09-28, review 2026-09-27, appendix: Audio): a podcast
