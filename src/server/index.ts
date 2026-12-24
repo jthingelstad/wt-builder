@@ -56,7 +56,7 @@ import { issueTiming, type IssueTiming } from '../shared/timing.ts';
 import { acrossIssues, contentStats } from './issue-stats.ts';
 import { handleMcp, type McpDeps } from './mcp.ts';
 import { log } from './log.ts';
-import { ANSWERED, HttpError, type Route } from './http.ts';
+import { ANSWERED, decodePath, HttpError, type Route } from './http.ts';
 import { podcastRoutes, failInterruptedEpisodeSends, resumeEpisodeRechecks } from './podcast/routes.ts';
 import { took, type EventActor, type EventInput } from '../shared/events.ts';
 import { execFile } from 'node:child_process';
@@ -515,7 +515,7 @@ function guardBed(method: string, pathname: string): void {
   if (rest === '/bed' || rest.startsWith('/verify/')) return;
   // Shares sit outside the issue: sharing is what a sleeping issue is for.
   if (rest === '/shares' || rest.startsWith('/shares/')) return;
-  const doc = store.getIssue(decodeURIComponent(m[1]!))?.doc;
+  const doc = store.getIssue(decodePath(m[1]!))?.doc;
   if (doc) awake(doc);
 }
 
@@ -2414,7 +2414,7 @@ const MIME: Record<string, string> = {
 
 async function serveStatic(url: URL, res: ServerResponse): Promise<boolean> {
   if (!existsSync(DIST)) return false;
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  const rel = normalize(decodePath(url.pathname)).replace(/^(\.\.[/\\])+/, '');
   let file = join(DIST, rel);
   if (!file.startsWith(DIST)) return false;
   // A built asset that is not here is from another build: an open tab after
@@ -2473,7 +2473,7 @@ export async function readRoute(path: string): Promise<unknown> {
     if (verb !== 'GET') continue;
     const match = pattern.exec(url.pathname);
     if (!match) continue;
-    const params = match.slice(1).map((p) => decodeURIComponent(p));
+    const params = match.slice(1).map((p) => decodePath(p));
     // req and res are never read by a GET handler; body and raw are empty.
     return handler(
       { req: undefined as never, res: undefined as never, url, body: async () => ({}), raw: async () => Buffer.alloc(0), readOnly: true },
@@ -2511,7 +2511,7 @@ const server = createServer(async (req, res) => {
     for (const [pattern, verb, handler] of routes) {
       const match = pattern.exec(url.pathname);
       if (!match || verb !== method) continue;
-      const params = match.slice(1).map((p) => decodeURIComponent(p));
+      const params = match.slice(1).map((p) => decodePath(p));
       const result = await handler(
         { req, res, url, body: () => readBody(req), raw: () => readRaw(req) },
         params,

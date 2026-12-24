@@ -68,6 +68,11 @@ describe('WT_BUILDER_DIST is the static root', () => {
     expect(refused.headers.get('x-wt-builder-build')).toBe('test-build-1');
   });
 
+  it('a path with a percent-escape that is not one is a 400, not a 500', async () => {
+    const res = await fetch(`${base}/assets/%E0%A4%A.js`);
+    expect(res.status).toBe(400);
+  });
+
   // After a deploy, an open tab asks for the chunks of the build it was
   // loaded from. Answered with index.html, a lazy import parsed HTML as
   // JavaScript; a 404 fails it plainly (review 2026-09-27 §2.4).
