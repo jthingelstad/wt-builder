@@ -302,8 +302,12 @@ export async function writeBack(item: Item): Promise<WriteBackResult> {
       replace: 'yes',
     })) as { result_code?: string };
 
-    if (result.result_code && result.result_code !== 'done') {
-      return { sync_state: 'failed', error: result.result_code };
+    // Only "done" is a write. An answer with no result_code (a 200 whose
+    // body is `{}` or not Pinboard's at all) says nothing was saved, and
+    // calling it synced would move the merge base to an edit Pinboard may
+    // not hold.
+    if (result?.result_code !== 'done') {
+      return { sync_state: 'failed', error: result?.result_code || 'Pinboard did not say the bookmark was saved' };
     }
     return { sync_state: 'synced', flags };
   } catch (err) {
