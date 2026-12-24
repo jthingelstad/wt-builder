@@ -16,6 +16,8 @@ const remote = new Map<string, string>([
   ['content/episodes/002-x.txt', github.blobSha('old transcript')],
 ]);
 let trees: unknown[] = [];
+/** GitHub answering with part of the tree. */
+let truncated = false;
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -23,7 +25,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   if (path === '/git/ref/heads/main') return json({ object: { sha: 'parent' } });
   if (path === '/git/commits/parent') return json({ tree: { sha: 'base' } });
-  if (path === '/git/trees/base?recursive=1') return json({ tree: [...remote].map(([p, sha]) => ({ path: p, sha, type: 'blob' })) });
+  if (path === '/git/trees/base?recursive=1') return json({ tree: [...remote].map(([p, sha]) => ({ path: p, sha, type: 'blob' })), truncated });
   if (path === '/git/blobs') return json({ sha: `blob-${trees.length}` });
   if (path === '/git/trees') {
     trees.push(JSON.parse(String(init?.body)).tree);
@@ -35,7 +37,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 }) as typeof fetch;
 
 afterAll(() => { globalThis.fetch = realFetch; });
-beforeEach(() => { trees = []; });
+beforeEach(() => { trees = []; truncated = false; });
 
 describe('putTree', () => {
   const target = { repo: REPO, branch: 'main' };
@@ -59,5 +61,22 @@ describe('putTree', () => {
   it('never removes a path it is also writing', async () => {
     await github.putTree([{ path: 'content/episodes/002-x.txt', content: 'new transcript' }], 'm', target, ['content/episodes/002-x.txt']);
     expect(trees[0]).toEqual([{ path: 'content/episodes/002-x.txt', mode: '100644', type: 'blob', sha: 'blob-0' }]);
+  });
+});
+
+describe('a tree GitHub cut short', () => {
+  const target = { repo: REPO, branch: 'main' };
+
+  it('fails every read and the push, rather than reading the missing files as absent', async () => {
+    truncated = true;
+    await expect(github.readFile('content/episodes/002-x.md', target)).rejects.toThrow('truncated the tree');
+    await expect(github.listPaths('content/', target)).rejects.toThrow('truncated the tree');
+    await expect(github.diff([{ path: 'a.md', content: 'a' }], target)).rejects.toThrow('truncated the tree');
+    await expect(github.putTree([{ path: 'a.md', content: 'a' }], 'm', target)).rejects.toThrow('truncated the tree');
+    expect(trees).toEqual([]);
+  });
+
+  it('reads a whole tree as before', async () => {
+    expect(await github.listPaths('content/', target)).toEqual(['content/episodes/002-x.md', 'content/episodes/002-x.txt']);
   });
 });

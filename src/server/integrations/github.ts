@@ -96,6 +96,13 @@ async function head(repo: string, branch: string): Promise<{ commit: string; tre
 
 async function treeBlobs(repo: string, treeSha: string): Promise<Map<string, string>> {
   const tree = await call(repo, `/git/trees/${treeSha}?recursive=1`);
+  // Past its limit (100,000 entries or 7 MB) GitHub answers with part of the
+  // tree and says so. Read as it stands, every file left out would look
+  // absent: readFile would say a page does not exist, and a removal would be
+  // skipped. Neither repository is near the limit; if one gets there, fail.
+  if (tree.truncated) {
+    throw new Error(`GitHub truncated the tree of ${repo}: it is too large to read in one call, so nothing was read or written`);
+  }
   const out = new Map<string, string>();
   for (const entry of tree.tree ?? []) {
     if (entry.type === 'blob') out.set(entry.path, entry.sha);
