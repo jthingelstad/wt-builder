@@ -95,7 +95,8 @@ and it fails the build. Until 2026-12-24 it was `npm audit` under
 - An exception is the last resort, when no fixed version exists or it breaks
   the build. Each one is an object with `ghsa` (the GHSA id), `package`,
   `reason` (why it is tolerated here) and `removeWhen` (the fixed version that
-  lets it go). Keep the list short. The list is empty today.
+  lets it go). It covers that id in that package only. Keep the list short.
+  The list is empty today.
 - The step also fails on an exception that matches nothing any more (the fix
   shipped: delete the line), on a malformed exception, and when the registry
   gives no report in three tries (re-run the job).
