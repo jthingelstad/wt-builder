@@ -163,8 +163,11 @@ Two ways, by size (Jamie, 2026-10-11).
   what changed, how it was tested, and what has never run for real. Ask for
   a review with a comment reading `@codex review`. Read each finding against
   the code: fix a real one in a commit on the branch, and answer every
-  comment with what happened to it, a wrong one included. Merge with a merge
-  commit once CI is green, then `npm run deploy` from `main` here.
+  comment with what happened to it, a wrong one included. Merge by rebase
+  once CI is green, `gh pr merge <n> --rebase --delete-branch` (the one
+  convention across Jamie's repositories since 2026-11-28; the repository
+  allows nothing else), so keep the branch's commits few and each worth
+  reading. Then `npm run deploy` from `main` here.
 
 Commit messages are the same either way: a subject that says what is true
 now, and a body that says why, in prose.
