@@ -1,10 +1,13 @@
 /**
  * The publishing bus: every send announces itself with a `published` event
- * on `thingelstad-publishing`, the EventBridge bus the sync stack owns
- * (sync.thingelstad.xyz/AGENTS.md, "The publishing bus"). The sync probe
- * runs on each event, records it as WT Builder's fact, and shows the item's
- * journey from that moment. Jamie, 2026-10-26: "I really would like to get
- * as many things to be event based".
+ * on `thingelstad-publishing`, the EventBridge bus. The sync stack made it
+ * (2026-10-26) and its probe ran on each event; Sync was retired on
+ * 2026-12-05 and the bus is now owned by projects-sysadmin's publishing-bus
+ * stack (`config/publishing-bus-stack.yaml` there). No rule reads a
+ * `published` event since 2026-12-07, when the one that posted each to
+ * Discord went with the server; the bus's archive keeps them, and the
+ * archive leg can be delivered over it (archive-trigger.ts). Jamie,
+ * 2026-10-26: "I really would like to get as many things to be event based".
  *
  * One event per leg, after the leg's send is on the record:
  *
@@ -18,7 +21,7 @@
  * and the send that already happened stands (docs/decisions.md).
  *
  * The bus accepts PutEvents from the IAM user in .env (`wt-archive`; the
- * sync stack grants it that and nothing else). Offline (every test), the
+ * publishing-bus stack grants it that and nothing else). Offline (every test), the
  * AWS SDK has no credentials (config.ts), so an unstubbed put fails before
  * it leaves the machine, as the buckets' calls do.
  */
