@@ -36,6 +36,13 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
   };
 });
 
+// The photo is fetched through the public-address guard, which resolves the
+// host first; the answer is handed in so the test asks no resolver.
+vi.mock('node:dns/promises', () => {
+  const lookup = async () => [{ address: '93.184.216.34', family: 4 }];
+  return { lookup, default: { lookup } };
+});
+
 const { buildCover, bannerKey } = await import('../src/server/integrations/cover.ts');
 
 const PHOTO = 'https://files.thingelstad.com/weekly-thing/990/photo.jpg';

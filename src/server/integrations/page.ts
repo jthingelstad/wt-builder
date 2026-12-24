@@ -146,3 +146,31 @@ export async function readCapped(res: Response, max = PAGE_BYTES): Promise<strin
   for (const c of chunks) { all.set(c, at); at += c.byteLength; }
   return new TextDecoder().decode(all);
 }
+
+/**
+ * The whole body as bytes, or a refusal once it runs past `max`. A page cut
+ * short is still text; a picture cut short is a broken picture, so this one
+ * throws where readCapped truncates.
+ */
+export async function readBytesWithin(res: Response, max: number): Promise<Buffer> {
+  const declared = Number(res.headers.get('content-length'));
+  if (declared > max) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`the answer is larger than ${max} bytes`);
+  }
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`the answer is larger than ${max} bytes`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
