@@ -568,6 +568,20 @@ describe('a request that cannot be parsed is refused, and the service keeps answ
   });
 });
 
+describe('a percent-escape that is not one is the asker\'s mistake', () => {
+  it('is a 400 in a route parameter, and the service keeps answering', async () => {
+    const port = new URL(base).port;
+    const head = `Host: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`;
+    // Through the bed guard and the route's own parameters.
+    expect(statusOf(await raw(`GET /api/issues/%E0%A4%A HTTP/1.1\r\n${head}`))).toBe(400);
+    expect(statusOf(await raw(`DELETE /api/issues/%E0%A4%A HTTP/1.1\r\n${head}`))).toBe(400);
+    expect(statusOf(await raw(`DELETE /api/issues/wt1/nodes/%zz HTTP/1.1\r\n${head}`))).toBe(400);
+    const answer = await raw(`GET /api/issues/%E0%A4%A HTTP/1.1\r\n${head}`);
+    expect(answer).toContain('percent-escape');
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+  });
+});
+
 describe('a stray error is logged, not fatal', () => {
   it('the service logs an uncaught exception and an unhandled rejection instead of exiting', () => {
     // A stand-in for process: the real one belongs to vitest.

@@ -28,6 +28,20 @@ export class HttpError extends Error {
 }
 
 /**
+ * A path, or one part of one, with its percent-escapes read. An escape that
+ * is not one (`%E0%A4%A`) is the asker's mistake, a 400; decodeURIComponent
+ * throws a URIError for it, which the router would answer as a 500 and write
+ * to the error log.
+ */
+export function decodePath(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    throw new HttpError(400, 'the path has a percent-escape that is not one');
+  }
+}
+
+/**
  * What a handler returns when it has written the response itself (an mp3
  * streamed to the player): the router sends nothing more.
  */
