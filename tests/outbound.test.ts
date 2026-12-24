@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { IssueDoc } from '../src/shared/types.ts';
 import { audioScript } from '../src/shared/render/audio.ts';
 
-const TAGS = 'ref=weekly-thing-356&utm_source=weekly-thing&utm_medium=web&utm_campaign=weekly-thing-356';
+const TAGS = 'ref=weekly-thing-356&utm_source=weekly-thing-356&utm_medium=web&utm_campaign=weekly-thing-356';
 
 describe('taggedUrl', () => {
   it('adds the issue as ref and UTM tags', () => {
@@ -16,7 +16,7 @@ describe('taggedUrl', () => {
 
   it('keeps the other parameters in order, and the fragment after the query', () => {
     expect(taggedUrl('https://example.com/a?x=1&y=2#part', 356, 'email'))
-      .toBe('https://example.com/a?x=1&y=2&ref=weekly-thing-356&utm_source=weekly-thing&utm_medium=email&utm_campaign=weekly-thing-356#part');
+      .toBe('https://example.com/a?x=1&y=2&ref=weekly-thing-356&utm_source=weekly-thing-356&utm_medium=email&utm_campaign=weekly-thing-356#part');
   });
 
   it('replaces a ref and UTM tags written by hand or by another site', () => {
@@ -75,7 +75,7 @@ describe('tagOutboundLinks', () => {
 
   it('tags <a href> and leaves other tags as they are', () => {
     const out = tag('<p><a href="https://a.com/?x=1&amp;y=2" target="_blank">https://a.com</a> <img src="https://img.example/p.png" alt=""></p>', 'email');
-    expect(out).toContain('href="https://a.com/?x=1&amp;y=2&amp;ref=weekly-thing-356&amp;utm_source=weekly-thing&amp;utm_medium=email&amp;utm_campaign=weekly-thing-356"');
+    expect(out).toContain('href="https://a.com/?x=1&amp;y=2&amp;ref=weekly-thing-356&amp;utm_source=weekly-thing-356&amp;utm_medium=email&amp;utm_campaign=weekly-thing-356"');
     expect(out).toContain('>https://a.com</a>');
     expect(out).toContain('<img src="https://img.example/p.png" alt="">');
   });
@@ -208,7 +208,7 @@ describe('the podcast chapters', () => {
   const urls = audioScript(doc).flatMap((b) => (b.chapter?.url ? [b.chapter.url] : []));
 
   it("tag a link's and a Journal post's chapter as the podcast's click", () => {
-    expect(urls).toContain('https://avc.xyz/create-your-own-currency-with-flipcash?ref=weekly-thing-350&utm_source=weekly-thing&utm_medium=podcast&utm_campaign=weekly-thing-350');
+    expect(urls).toContain('https://avc.xyz/create-your-own-currency-with-flipcash?ref=weekly-thing-350&utm_source=weekly-thing-350&utm_medium=podcast&utm_campaign=weekly-thing-350');
     expect(urls.some((u) => u.startsWith('https://www.thingelstad.com/') && u.includes('utm_medium=podcast'))).toBe(true);
   });
 
