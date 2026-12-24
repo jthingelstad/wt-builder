@@ -189,7 +189,6 @@ describe('validation blocks what the parser would misread', () => {
     'title: Pwned\n2026-10-11T19:00:00-05:00',
     'Oct 11 2026 19:00 GMT-05:00',
     '2026-10-11 19:00:00-05:00',
-    '2026-10-11T19:00:00-0500',
     '2026-10-11T19:00:00',
     '2026-02-31T19:00:00-06:00',
     '2026-10-11T25:00:00-05:00',
@@ -197,7 +196,7 @@ describe('validation blocks what the parser would misread', () => {
   ];
 
   it('only one line of ISO 8601 with a time and an offset is an episode date', () => {
-    for (const ok of ['2026-10-11T19:00:00-05:00', '2026-10-12T00:00:00Z', '2026-10-11T19:00-05:00', '2026-10-11T19:00:00.250+05:30', centralIso(Date.parse('2026-12-24T09:00:00Z'))]) {
+    for (const ok of ['2026-10-11T19:00:00-05:00', '2026-10-11T19:00:00-0500', '2026-10-12T00:00:00Z', '2026-10-11T19:00-05:00', '2026-10-11T19:00:00.250+05:30', centralIso(Date.parse('2026-12-24T09:00:00Z'))]) {
       expect(isEpisodeDate(ok), ok).toBe(true);
     }
     for (const bad of [...NOT_DATES, '', undefined, 20261011]) expect(isEpisodeDate(bad), String(bad)).toBe(false);

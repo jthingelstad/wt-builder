@@ -997,6 +997,11 @@ first real episode is the first real run.
   128k, ID3v2.3 tags. The master waits in `WT_BUILDER_EPISODE_AUDIO`
   (default `data/another-audio/`, keyed by episode id) until the send.
   The first master stamps the episode's date in Central with its offset.
+  A date is one line of ISO 8601 with a time and an offset
+  (`2026-10-11T19:00:00-05:00`, or `Z`), a real day and time: the settings
+  route, the send's checks and the page writer all refuse anything else
+  (`isEpisodeDate`, 2026-12-24), where `Date.parse` alone took a date in
+  words or one with a line break in it.
   Mastering is tested for real against a generated recording
   (`tests/podcast-master.test.ts`, skipped where ffmpeg is absent, as on
   CI); never yet against a real one. A new recording is refused while a
