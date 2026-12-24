@@ -68,6 +68,20 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 /** Where one rendered take is kept while it is heard: its own directory, never one shared with another take. */
 export const takeDir = (issueNumber: number, base: string) => join(ROOT, 'tmp', 'verify', `wt${issueNumber}`, base);
 
+/**
+ * One listen at a time in a directory. An unchanged re-send keeps its file
+ * name, so its check shares the directory of the one it replaced, and
+ * assess.py writes its clips there under fixed names.
+ */
+const listening = new Map<string, Promise<unknown>>();
+export function inTurn<T>(dir: string, work: (dir: string) => Promise<T>): Promise<T> {
+  const turn = (listening.get(dir) ?? Promise.resolve()).catch(() => { /* its own caller has it */ }).then(() => work(dir));
+  listening.set(dir, turn);
+  const done = () => { if (listening.get(dir) === turn) listening.delete(dir); };
+  turn.then(done, done);
+  return turn;
+}
+
 export const SITEMAP = 'https://weekly.thingelstad.com/sitemap.xml';
 export const FEED = 'https://weekly.thingelstad.com/podcast.xml';
 
@@ -152,14 +166,15 @@ export async function verifyPodcast(doc: IssueDoc): Promise<VerifyCheck[]> {
   // directory per issue WT356's second take was never heard: the first
   // one's name sorted after it, and its answer was recorded for the new one.
   const base = a.audio_url.split('/').pop()!.replace(/\.mp3$/, '');
-  const dir = takeDir(doc.issue.number, base);
-  mkdirSync(dir, { recursive: true });
-  for (const [url, ext] of [[a.audio_url, 'mp3'], [a.audio_transcript_url, 'vtt']] as const) {
-    const res = await fetch(url!, { signal: AbortSignal.timeout(180_000) });
-    writeFileSync(join(dir, `${base}.${ext}`), Buffer.from(await res.arrayBuffer()));
-  }
-  const { stdout } = await run('python3', [join(ROOT, 'backfill', 'assess.py'), '--json', dir], {
-    cwd: ROOT, timeout: 20 * 60_000, maxBuffer: 16 * 1024 * 1024,
+  const stdout = await inTurn(takeDir(doc.issue.number, base), async (dir) => {
+    mkdirSync(dir, { recursive: true });
+    for (const [url, ext] of [[a.audio_url, 'mp3'], [a.audio_transcript_url, 'vtt']] as const) {
+      const res = await fetch(url!, { signal: AbortSignal.timeout(180_000) });
+      writeFileSync(join(dir, `${base}.${ext}`), Buffer.from(await res.arrayBuffer()));
+    }
+    return (await run('python3', [join(ROOT, 'backfill', 'assess.py'), '--json', dir], {
+      cwd: ROOT, timeout: 20 * 60_000, maxBuffer: 16 * 1024 * 1024,
+    })).stdout;
   });
   const heard = JSON.parse(stdout) as {
     cues: number; matched: number; median: number; wpm: number;
