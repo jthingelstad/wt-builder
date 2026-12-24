@@ -25,6 +25,11 @@ function requireKey(): string {
   return key;
 }
 
+/** An answer from Buttondown that is not a success, with its status to read. */
+export class ButtondownError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function call(path: string, init: RequestInit): Promise<unknown> {
   const res = await fetch(`${API}${path}`, {
     ...init,
@@ -38,7 +43,7 @@ async function call(path: string, init: RequestInit): Promise<unknown> {
 
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Buttondown ${path} failed: ${res.status} ${res.statusText} ${text.slice(0, 400)}`);
+    throw new ButtondownError(`Buttondown ${path} failed: ${res.status} ${res.statusText} ${text.slice(0, 400)}`, res.status);
   }
   return text ? JSON.parse(text) : {};
 }
@@ -71,6 +76,22 @@ export async function createDraft(subject: string, body: string): Promise<DraftR
   })) as { id: string; absolute_url?: string };
 
   return { id: created.id, url: usableArchiveUrl(created.absolute_url), edit_url: editUrl(created.id), subject };
+}
+
+/**
+ * The newest draft Buttondown holds for an issue, found by the "WT358" its
+ * subject opens with. Asked when a create was tried and no draft is on
+ * record: the answer to a POST can be lost after the draft was made, and
+ * the retry has to find that one, not make a second. `subject` on the
+ * endpoint is a contains filter, so the number is matched whole here.
+ */
+export async function findDraft(issueNumber: number): Promise<string | undefined> {
+  const name = `WT${issueNumber}`;
+  const page = (await call(`/emails?status=draft&subject=${encodeURIComponent(name)}&ordering=-creation_date`, { method: 'GET' })) as {
+    results?: { id?: string; subject?: string; status?: string }[];
+  };
+  return (page.results ?? []).find((e) =>
+    e.status === 'draft' && (e.subject === name || e.subject?.startsWith(`${name} — `)))?.id;
 }
 
 /**

@@ -146,6 +146,7 @@ describe('the dead-link gate on the website and email legs', () => {
 
   it('?force=1 goes past it and records the link as kept, so the next send does not ask', async () => {
     const id = await draft(990106, DEAD);
+    expect((await post(`/api/issues/${id}/send/website`)).body.code).toBe('dead_links');
     // Past the gate the leg goes on to its own work, which fails offline;
     // what matters here is that the gate let it through and said so.
     await post(`/api/issues/${id}/send/website?force=1`);
@@ -155,6 +156,19 @@ describe('the dead-link gate on the website and email legs', () => {
     const again = await post(`/api/issues/${id}/send/website?force=1`);
     expect(again.body.code).not.toBe('dead_links');
     expect(fetched).toEqual([]); // nothing new to check
+  });
+});
+
+describe('force passes only what was shown', () => {
+  it('a dead link first found during the forced send is refused and shown, then passes', async () => {
+    const id = await draft(990111, DEAD);
+    const first = await post(`/api/issues/${id}/send/website?force=1`);
+    expect(first.status).toBe(409);
+    expect(first.body.code).toBe('dead_links');
+    expect(store.getIssue(id)!.doc.link_check!.accepted ?? []).toEqual([]);
+    const second = await post(`/api/issues/${id}/send/website?force=1`);
+    expect(second.body.code).not.toBe('dead_links');
+    expect(store.getIssue(id)!.doc.link_check!.accepted).toEqual([DEAD]);
   });
 });
 
@@ -258,6 +272,9 @@ describe('the blocklist gate on the email leg', () => {
 
   it('?force=1 sends past it and records the domain, so the next send does not ask', async () => {
     const id = await draft(990123);
+    // Forced before the listing was ever shown: refused, and shown.
+    const first = await post(`/api/issues/${id}/send/buttondown?force=1`);
+    expect(first.body.code).toBe('listed_domains');
     await post(`/api/issues/${id}/send/buttondown?force=1`);
     expect(store.getIssue(id)!.doc.domain_check!.accepted).toEqual(['example.org']);
     const again = await post(`/api/issues/${id}/send/buttondown`);

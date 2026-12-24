@@ -120,6 +120,9 @@ Librarian API and corpus on 2026-08-28.
   status refuses the update (Jamie, 2026-09-29; `docs/publishing-lifecycle.md`)
   unless the send says `?force=1`, the card's **Update anyway…**. The update
   sends subject and body only, never a status.
+- A retry with no draft on record looks for one by subject first
+  (`findDraft`, `GET /emails?status=draft&subject=WTn`), and a draft deleted
+  in Buttondown is replaced (2026-12-24; `docs/publishing-lifecycle.md`).
 - Buttondown-specific Liquid and components belong only in the email renderer.
 - Analytics are read issue-level only: delivery counts, `complaints` and
   `unsubscriptions` for the Buttondown check. Opens and clicks are not read.

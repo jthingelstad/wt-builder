@@ -562,20 +562,32 @@ function timingOf(id: string): IssueTiming | null {
 /** A verification older than this that still says `running` was stranded by a restart. */
 const VERIFY_STALE_MS = 25 * 60_000;
 
+/** The newest check of each leg in this process: only it may record an answer. */
+const verifyRuns = new Map<string, symbol>();
+
 /**
  * Read one leg's destination back and record what was found. Runs in the
  * background — listening to the podcast takes a couple of minutes, and the
  * website's page appears only once the site has deployed — so the Send view
  * shows `running` and picks the result up when it lands.
  */
-async function runVerify(id: string, dest: Destination, wait = false, resumed = false, asked = false): Promise<void> {
+async function runVerify(
+  id: string, dest: Destination, wait = false, resumed = false, asked = false, sent = false,
+): Promise<void> {
   const verify = verifierFor(dest, earlierDelivery);
   const doc = store.getIssue(id)?.doc;
   if (!verify || !doc) return;
   const current = doc.verify?.[dest];
   // A `running` left by the previous process is nobody's; `resumed` takes it over.
-  if (!resumed && current?.status === 'running' && Date.now() - Date.parse(current.at) < VERIFY_STALE_MS) return;
+  // A check that follows a send is never skipped for one already running:
+  // that one is reading what the leg sent before, and its answer would stand
+  // for a send nobody looked at. The new check replaces it, and the old one
+  // drops its answer below.
+  if (!resumed && !sent && current?.status === 'running' && Date.now() - Date.parse(current.at) < VERIFY_STALE_MS) return;
   clearRecheck(id, dest);
+  const run = Symbol(`${id}:${dest}`);
+  verifyRuns.set(`${id}:${dest}`, run);
+  const superseded = () => verifyRuns.get(`${id}:${dest}`) !== run;
   // What the destination last said stays while it is asked again: the card
   // reads remote_status to drop its action once the email is not a draft,
   // and a check in flight must not flip it back to "Update draft".
@@ -586,6 +598,7 @@ async function runVerify(id: string, dest: Destination, wait = false, resumed = 
   let result: Verification;
   try {
     const { checks, recheckMs, remote_status, metrics, settling } = await verify(doc, wait);
+    if (superseded()) return;
     const status = checks.some((c) => c.ok === false) ? 'problems'
       : checks.some((c) => c.ok === null) ? (recheckMs && !settling ? 'waiting' : 'warnings')
       : 'passed';
@@ -598,6 +611,7 @@ async function runVerify(id: string, dest: Destination, wait = false, resumed = 
       scheduleRecheck(id, dest, recheckMs);
     }
   } catch (err) {
+    if (superseded()) return;
     result = {
       status: 'error', at: new Date().toISOString(), checks: [], error: (err as Error).message.slice(0, 500),
       ...(current?.remote_status ? { remote_status: current.remote_status } : {}),
@@ -661,7 +675,7 @@ function earlierDelivery(): EarlierDelivery[] {
 
 /** After a leg goes out, check it landed — without holding up the response. */
 function verifyAfterSend(id: string, dest: Destination): void {
-  void runVerify(id, dest, dest === 'website').catch(() => { /* recorded inside */ });
+  void runVerify(id, dest, dest === 'website', false, false, true).catch(() => { /* recorded inside */ });
 }
 
 /**
@@ -1993,7 +2007,7 @@ const routes: Route[] = [
     // attempt since: a retry updates it and never creates a second draft
     // (review 2026-09-27 §2.1).
     const previous = before.sends?.buttondown;
-    const draftId = emailOf(previous).id;
+    let draftId = emailOf(previous).id;
     const release = claimLeg(id!, destination, { external_id: draftId });
     // Set back exactly as it was when Buttondown's answer refuses the send.
     // Only this leg's record is written, and the claim keeps every other
@@ -2016,9 +2030,31 @@ const routes: Route[] = [
       // hosted there (review 2026-09-27 §8 #7). The card says which, and asks.
       // The PATCH carries subject and body only, never a status, so no
       // override schedules or sends anything.
-      if (draftId) {
-        const email = await buttondown.getEmail(draftId);
-        if (email.status !== 'draft' && force) {
+      let email = draftId ? await emailIfThere(draftId) : undefined;
+      // The draft on record is gone: deleted in Buttondown, so there is
+      // nothing to update, and holding on to its id would fail every send of
+      // this leg from here on.
+      const gone = Boolean(draftId) && !email;
+      if (gone) {
+        store.record(id!, { kind: 'send', actor: 'wt-builder', summary: 'The draft was deleted in Buttondown; this send makes a new one', data: { dest: 'buttondown', action: 'draft-gone' } });
+        draftId = undefined;
+      }
+      // An attempt that ended without a draft on record may still have made
+      // one: the answer to the create was lost, or the restart came before
+      // the save. Look before making another.
+      if (!draftId && (gone || (previous && previous.status !== 'none'))) {
+        draftId = await buttondown.findDraft(before.issue.number);
+        if (draftId) {
+          email = { subject: '', body: '', status: 'draft' };
+          store.record(id!, { kind: 'send', actor: 'wt-builder', summary: `Found WT${before.issue.number}'s draft on Buttondown from an earlier attempt; updating it`, data: { dest: 'buttondown', action: 'draft-found' } });
+        }
+      }
+      if (email) {
+        // The card's ask said what an update does for the status it knew.
+        // One that has moved since (a draft scheduled, a schedule now going
+        // out) was never shown, so it is refused once and then said.
+        const shown = before.verify?.buttondown?.remote_status;
+        if (email.status !== 'draft' && force && shown === email.status) {
           overrode = email.status || 'unknown';
           store.record(id!, { kind: 'send', summary: `Override — buttondown: the email is "${overrode}", not a draft; updating it anyway`, data: { dest: 'buttondown', override: 'not_draft', status: overrode } });
         } else if (email.status !== 'draft') {
@@ -2051,6 +2087,8 @@ const routes: Route[] = [
       const draft = draftId
         ? await buttondown.updateDraft(draftId, subject, body)
         : await buttondown.createDraft(subject, body);
+      // Kept from here on even if recording the send fails below.
+      draftId = draft.id;
       const state: SendState = {
         status: 'sent',
         at: new Date().toISOString(),
@@ -2159,6 +2197,17 @@ function waitingGate(id: string, doc: IssueDoc, anchor: string, force: boolean):
   store.record(id, { kind: 'wand', anchor, data: { override: 'waiting' }, summary: `Override — drafted ${unit.title} before ${unit.waiting_on.map((w) => w.name).join(', ')} ${unit.waiting_on.length === 1 ? 'was' : 'were'} done` });
 }
 
+/** The email Buttondown holds under this id, or nothing when it was deleted there. */
+async function emailIfThere(emailId: string) {
+  try {
+    const email = await buttondown.getEmail(emailId);
+    return email.status === 'deleted' ? undefined : email;
+  } catch (err) {
+    if (err instanceof buttondown.ButtondownError && err.status === 404) return undefined;
+    throw err;
+  }
+}
+
 async function linksGate(id: string, destination: Destination, force: boolean): Promise<void> {
   // Never fetched, and any link called dead only because its host did not
   // resolve: a resolver that dropped for a minute while the links arrived
@@ -2175,7 +2224,10 @@ async function linksGate(id: string, destination: Destination, force: boolean): 
   }
   const dead = linkFindings(requireIssue(id)).unaccepted.map((l) => l.url);
   if (!dead.length) return;
-  if (!force) {
+  // Force passes what the issue already said when it was asked for. A link
+  // this very send found dead was in no confirm, so it is refused and shown.
+  const shown = new Set(before.unaccepted.map((l) => l.url));
+  if (!force || dead.some((url) => !shown.has(url))) {
     const message = `${dead.length} dead link${dead.length === 1 ? '' : 's'} in the issue: ${dead.slice(0, 3).join(', ')}${dead.length > 3 ? ', …' : ''}. Fix ${dead.length === 1 ? 'it' : 'them'} in the inspector, keep ${dead.length === 1 ? 'it' : 'them'}, or send anyway.`;
     store.record(id, { kind: 'send', summary: `Send refused — ${destination}: ${message}`, data: { dest: destination, outcome: 'refused' } });
     throw new Refusal(409, message, 'dead_links');
@@ -2197,6 +2249,7 @@ async function linksGate(id: string, destination: Destination, force: boolean): 
  * the card, not counted. The email only — a blocklist is a mail filter's.
  */
 async function domainsGate(id: string, force: boolean): Promise<void> {
+  const shown = new Set(deliverabilityFindings(requireIssue(id)).unaccepted.map((d) => d.domain));
   const results = await checkDomains(emailDomains(requireIssue(id)));
   if (domainCheckChanged(requireIssue(id), results)) {
     savedFresh(id, (d) => applyDomainCheck(d, results, new Date().toISOString()));
@@ -2204,7 +2257,8 @@ async function domainsGate(id: string, force: boolean): Promise<void> {
   const listed = deliverabilityFindings(requireIssue(id)).unaccepted;
   if (!listed.length) return;
   const names = listed.map((d) => `${d.domain} (${(d.result?.lists ?? []).join('; ')})`);
-  if (!force) {
+  // As for a dead link: force passes only a listing the issue already said.
+  if (!force || listed.some((d) => !shown.has(d.domain))) {
     const message = `${listed.length} domain${listed.length === 1 ? '' : 's'} in the email ${listed.length === 1 ? 'is' : 'are'} on a spam blocklist: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}. Filters may send the whole issue to spam. Remove the link, or send anyway.`;
     store.record(id, { kind: 'send', summary: `Send refused — buttondown: ${message}`, data: { dest: 'buttondown', outcome: 'refused' } });
     throw new Refusal(409, message, 'listed_domains');
@@ -2252,6 +2306,8 @@ async function sendWebsite(id: string, force = false) {
       at: new Date().toISOString(),
       external_id: result.sha,
       url: `https://github.com/${config.websiteRepo}/commit/${result.sha}`,
+      // Nothing to commit: the page is still waiting on the last commit's deploy.
+      committed_at: result.committed ? result.committed_at : lastSent(doc.sends?.website)?.committed_at,
     };
     const row = store.recordSend(id, 'website', state);
     await announceIssueLeg(id, 'website', state);

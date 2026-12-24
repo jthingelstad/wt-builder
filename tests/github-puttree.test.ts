@@ -31,7 +31,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     trees.push(JSON.parse(String(init?.body)).tree);
     return json({ sha: 'tree' });
   }
-  if (path === '/git/commits') return json({ sha: 'commit' });
+  if (path === '/git/commits') return json({ sha: 'commit', committer: { date: '2026-11-14T22:00:15Z' } });
   if (path === '/git/refs/heads/main') return json({});
   return new Response('not found', { status: 404 });
 }) as typeof fetch;
@@ -45,6 +45,7 @@ describe('putTree', () => {
   it('takes away a path it is asked to, in the same commit', async () => {
     const r = await github.putTree([{ path: 'content/episodes/002-x.md', content: 'new page' }], 'm', target, ['content/episodes/002-x.txt']);
     expect(r.committed).toBe(true);
+    expect(r.committed_at).toBe('2026-11-14T22:00:15Z');
     expect(r.changed).toEqual(['content/episodes/002-x.md', 'content/episodes/002-x.txt']);
     expect(trees[0]).toEqual([
       { path: 'content/episodes/002-x.md', mode: '100644', type: 'blob', sha: 'blob-0' },

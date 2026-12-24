@@ -115,6 +115,8 @@ export interface PushResult {
   changed: string[];
   unchanged: number;
   committed: boolean;
+  /** The commit's own date, as GitHub made it; absent when nothing was committed. */
+  committed_at?: string;
 }
 
 /** Which repository and branch a push lands on. Defaults to the website. */
@@ -226,6 +228,7 @@ export async function putTree(
         changed: [...changed.map((f) => f.path), ...removed],
         unchanged: files.length - changed.length,
         committed: true,
+        ...(commit.committer?.date ? { committed_at: commit.committer.date as string } : {}),
       };
     } catch (err) {
       // Only a lost ref-update race is worth a rebuild-and-retry — GitHub

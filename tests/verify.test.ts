@@ -13,7 +13,7 @@ import { emailSubject, subjectFor } from '../src/server/publish.ts';
 import * as buttondown from '../src/server/integrations/buttondown.ts';
 import * as githubRepo from '../src/server/integrations/github.ts';
 import * as librarian from '../src/server/integrations/librarian.ts';
-import { verifierFor, verifyArchive, verifyButtondown, verifyWebsite } from '../src/server/verify.ts';
+import { takeDir, verifierFor, verifyArchive, verifyButtondown, verifyWebsite } from '../src/server/verify.ts';
 
 // Buttondown answers from here; nothing in this file reaches its API.
 vi.mock('../src/server/integrations/buttondown.ts', async (importOriginal) => ({
@@ -50,6 +50,18 @@ const page = (body: string) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('the listening check hears the take that was sent', () => {
+  // assess.py takes the last mp3 by name in its directory. WT356's second
+  // take (8f32…) sorted before the first (d94a…), so the first was heard
+  // again and its answer recorded for the second.
+  it('keeps each take of an issue apart', () => {
+    const first = takeDir(356, 'weekly-thing-356-d94a8105');
+    const second = takeDir(356, 'weekly-thing-356-8f329edc');
+    expect(first).not.toBe(second);
+    expect(second.endsWith('/tmp/verify/wt356/weekly-thing-356-8f329edc')).toBe(true);
+  });
 });
 
 describe('the website check reads the page for hotlinks', () => {
@@ -194,6 +206,47 @@ describe('the website check waits for this send\'s deploy, not the last one', ()
     const { checks, recheckMs } = await verifyWebsite(sentAt(180));
     expect(recheckMs).toBeUndefined();
     expect(checks.find((c) => c.label === 'Page audio')?.ok).toBe(false);
+  });
+
+  // WT355's second send changed only text: same title, same audio, so the
+  // page from before it passed half a second after the commit.
+  describe('a re-send that changed only text', () => {
+    const COMMIT = '2026-11-14T22:00:15Z';
+    const resent = (minutesAgo: number) => {
+      const d = sentAt(minutesAgo);
+      d.sends!.website!.committed_at = COMMIT;
+      return d;
+    };
+    /** The page never changes in a way the check could see; the sitemap's date does. */
+    function sitemaps(...dates: string[]) {
+      let asked = 0;
+      deploys(embedding(FILE));
+      const pages = globalThis.fetch;
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('https://weekly.thingelstad.com/sitemap.xml')
+        ? new Response(`<url>\n<loc>https://weekly.thingelstad.com/archive/350/</loc>\n    <lastmod>${dates[Math.min(asked++, dates.length - 1)]}</lastmod></url>`, { status: 200 })
+        : pages(url))));
+      return () => asked;
+    }
+
+    it("waits until the sitemap carries this send's commit", async () => {
+      vi.useFakeTimers();
+      const asked = sitemaps('2026-11-14T15:57:54-06:00', '2026-11-14T15:57:54-06:00', '2026-11-14T16:00:15-06:00');
+      const pending = verifyWebsite(resent(1), { wait: true });
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      const { checks, recheckMs } = await pending;
+      expect(asked()).toBe(3);
+      expect(recheckMs).toBeUndefined();
+      expect(checks.find((c) => c.label === 'Page live')?.ok).toBe(true);
+    });
+
+    it('a deploy that never comes is said, not passed', async () => {
+      sitemaps('2026-11-14T15:57:54-06:00');
+      const waiting = await verifyWebsite(resent(1));
+      expect(waiting.recheckMs).toBeGreaterThan(0);
+      sitemaps('2026-11-14T15:57:54-06:00');
+      const { checks } = await verifyWebsite(resent(180));
+      expect(checks.find((c) => c.label === 'Page live')).toMatchObject({ ok: false });
+    });
   });
 
   it('the recheck the Send view schedules is a waiting verdict', async () => {

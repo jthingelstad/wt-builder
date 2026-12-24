@@ -233,7 +233,10 @@ finished, what is half-finished, and what has never run.
   VERIFY: the podcast's three files on the CDN at the rendered size, its length
   against the script, its chapters, and whisper listening to the episode
   (`backfill/assess.py --json`, numbers compared spelled out, a doubtful cue
-  heard again on its own) with the pause before every section change; the
+  heard again on its own; each take in its own `tmp/verify/wtN/<take>/`, since
+  assess.py hears the last mp3 by name in the directory it is given, and until
+  2026-12-24 a second take could be passed over for the first, as WT356's was)
+  with the pause before every section change; the
   website's live page, its embedded audio, the episode in podcast.xml, and a
   warning naming any image the page loads from off the CDN (review
   2026-09-27 §2.2), waiting out the deploy — until the page is this send's:
@@ -242,9 +245,12 @@ finished, what is half-finished, and what has never run.
   re-send after a podcast re-run was once judged on the old page, review
   2026-09-27 §2.3). A page still on the previous build within an hour of the
   send is `waiting`, looked at again every 5 minutes; after that it is
-  judged as it stands. A text-only re-send has no such marker, so its check
-  cannot tell the new build from the old one (the commit's check runs would;
-  the GitHub token is documented as Contents-only, so they are not read);
+  judged as it stands. A text-only re-send has no such marker on the page, so
+  since 2026-12-24 the leg keeps its commit's date (`committed_at`) and the
+  check also waits until the site's sitemap, which dates each issue by the
+  last commit to its page, carries it (WT355's re-send was once passed half a
+  second after its commit). A send recorded before then has no date and is
+  judged by the page alone;
   the Buttondown draft's status, subject, and body
   against the email edition (the subject as sent, template tags broken like
   the body's, review 2026-09-27 §3 — a draft sent before 2026-09-28 whose
@@ -255,7 +261,9 @@ finished, what is half-finished, and what has never run.
   the archive leg's only check, the leg sending no text to compare). A leg still landing (scheduled,
   not yet indexed) is `waiting` and re-checks itself (`recheck_at`, re-armed on
   boot). Runs in the background after every send and on
-  "Check again" (`POST /api/issues/:id/verify/:dest`); results live on
+  "Check again" (`POST /api/issues/:id/verify/:dest`); a send's check
+  replaces one still running from the send before, whose answer is dropped
+  (2026-12-24). Results live on
   `doc.verify`, never in a revision. Code: `src/server/verify.ts`.
 - **Issue timing** (2026-09-26) — `GET /api/issues/:id/timing`: how long the
   issue took, from its event log (`src/shared/timing.ts`): Jamie's own acts
@@ -484,7 +492,11 @@ finished, what is half-finished, and what has never run.
   "Override — website: …", "Override — buttondown: …"), and a forced
   Buttondown update finishes "updated while "sent", by override; status
   unchanged", so `npm run watch` shows it. `?force=1` on a leg whose gate
-  is open is an ordinary send and logs nothing extra. The bulk runs never
+  is open is an ordinary send and logs nothing extra. Force passes only what
+  the issue had already recorded when it was asked for (2026-12-24): a dead
+  link, a listed domain, or a Buttondown status first found by the forced
+  send itself was in no confirm, so it is refused and recorded, and the
+  card's next click names it. The bulk runs never
   override: "Send the rest" still stops at an unapproved podcast, and both
   runs leave a non-draft email out and say so in their confirm. Without
   `force`, every gate refuses exactly as before.
