@@ -422,9 +422,11 @@ finished, what is half-finished, and what has never run.
   archive, and the episode's), `integrations/publishing.ts` puts a
   `published` event on `thingelstad-publishing`, the EventBridge bus:
   product, kind, id, the leg and when it went, and every leg sent so far.
-  The `projects-activity-published` rule posts each event to
-  #publishing-log. The sync page ran on it until Sync was retired on
-  2026-12-05; the bus outlived it. The bus is told, never asked: a failure
+  The `projects-activity-published` rule posted each event to
+  #publishing-log until the Discord server was retired on 2026-12-07, and
+  the sync page ran on it until Sync was retired on 2026-12-05. The bus
+  outlived both: projects-sysadmin's publishing-bus stack owns it, no rule
+  reads a `published` event now, and its archive keeps them. The bus is told, never asked: a failure
   is logged and recorded on the issue as "Published event failed", and the
   send stands (docs/decisions.md). The AWS user in `.env` (`wt-archive`)
   has PutEvents on the bus.
