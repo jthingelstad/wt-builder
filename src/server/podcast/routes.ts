@@ -24,7 +24,7 @@ import { createHash } from 'node:crypto';
 
 import { took, type EventInput } from '../../shared/events.ts';
 import {
-  audioRepoPath, centralIso, episodePrefix, episodeStem, packageTextFiles, permalink, SITE, slugFromTitle, validate,
+  audioRepoPath, centralIso, episodePrefix, episodeStem, isEpisodeDate, packageTextFiles, permalink, SITE, slugFromTitle, validate,
 } from '../../shared/podcast/contract.ts';
 import { cleanOutline, outlineEvents } from '../../shared/podcast/outline.ts';
 import { plannedTotal } from '../../shared/podcast/pace.ts';
@@ -414,7 +414,7 @@ function applySettings(doc: EpisodeDoc, body: Record<string, unknown>): EventInp
     events.push({ kind: 'settings', anchor: 'episode', summary: `Slug — ${e.slug}`, data: { field: 'slug' } });
   }
   if (typeof body.date === 'string' && body.date !== e.date) {
-    if (Number.isNaN(Date.parse(body.date)) || !/(?:Z|[+-]\d{2}:?\d{2})$/.test(body.date)) {
+    if (!isEpisodeDate(body.date)) {
       throw new HttpError(400, 'the date needs a time and an offset, like 2026-10-11T19:00:00-05:00');
     }
     e.date = body.date;
