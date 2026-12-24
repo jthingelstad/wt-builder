@@ -375,11 +375,16 @@ type WriteOutcome = { response: ReturnType<typeof saved>; result: { sync_state: 
  * its turn comes, so it carries the newest words, not the ones its edit saw.
  */
 function writeBack(id: string, itemId: string, why: WriteWhy = {}): Promise<WriteOutcome> {
+  return inWriteQueue(id, itemId, (queue) => writeLatest(id, itemId, queue, why));
+}
+
+/** Anything that changes an item's source record takes its turn here, moving the bookmark included. */
+function inWriteQueue<T>(id: string, itemId: string, work: (queue: { waiting: number }) => Promise<T>): Promise<T> {
   const key = `${id}\n${itemId}`;
   const queue = writeQueues.get(key) ?? { tail: Promise.resolve(), waiting: 0 };
   writeQueues.set(key, queue);
   queue.waiting++;
-  const run = queue.tail.catch(() => {}).then(() => writeLatest(id, itemId, queue, why));
+  const run = queue.tail.catch(() => {}).then(() => work(queue));
   queue.tail = run.catch(() => {}).finally(() => {
     queue.waiting--;
     if (!queue.waiting && writeQueues.get(key) === queue) writeQueues.delete(key);
@@ -873,10 +878,12 @@ const routes: Route[] = [
     // "0 in" lines would bury the log's signal. Quiet means nothing happened
     // — a drop, a move, or a hold-out is something happening, and a scan that
     // did one of those must say so (the first drops went unlogged, 2026-09-20).
-    const events: EventInput[] = report.log.length ? [{
+    // So must a scan that could not read a source: it looks like a quiet week.
+    const unread = report.unread.length ? ` — could not read ${report.unread.join(' or ')}` : '';
+    const events: EventInput[] = report.log.length || unread ? [{
       kind: 'sweep',
-      summary: `Re-scan: ${report.added} in, ${report.refreshed} refreshed, ${report.gone} gone, ${report.conflicts} conflicted`,
-      data: { added: report.added, refreshed: report.refreshed, gone: report.gone, conflicts: report.conflicts },
+      summary: `Re-scan: ${report.added} in, ${report.refreshed} refreshed, ${report.gone} gone, ${report.conflicts} conflicted${unread}`,
+      data: { added: report.added, refreshed: report.refreshed, gone: report.gone, conflicts: report.conflicts, ...(unread ? { unread: report.unread } : {}) },
     }, ...report.log] : [];
     return { ...saved(doc, events), report };
   }],
@@ -1207,7 +1214,16 @@ const routes: Route[] = [
       if (existing && existing.id !== id) throw new HttpError(409, `issue ${Math.round(number)} already exists`);
       doc = issues.setIssueNumber(doc, number);
     }
-    if (b.publication_date) doc = issues.setPublicationDate(doc, String(b.publication_date));
+    if (b.publication_date) {
+      // One issue per Saturday, here as when an issue is started.
+      const others = store.listIssueDates().filter((d) => d.number !== requireIssue(id!).issue.number);
+      if (dateTaken(others.map((d) => d.publication_date), String(b.publication_date))) {
+        const saturday = issueSaturday(String(b.publication_date));
+        const holder = others.find((d) => issueSaturday(d.publication_date) === saturday)!;
+        throw new HttpError(409, `WT${holder.number} is already dated ${saturday} — pick another Saturday`);
+      }
+      doc = issues.setPublicationDate(doc, String(b.publication_date));
+    }
     if (b.window_days !== undefined) doc = issues.setWindowDays(doc, Number(b.window_days));
     if (b.title !== undefined) doc.issue.title = String(b.title);
     if (b.dek !== undefined) doc.issue.dek = String(b.dek);
@@ -1493,8 +1509,13 @@ const routes: Route[] = [
    * then, and only then, the item's `source_url` and `source_id` follow it,
    * so write-back and the sweep find the bookmark where it now is. An item
    * with an edit Pinboard does not have yet is refused: write it first.
+   *
+   * The move takes over nine seconds, so it holds the item's place in its
+   * write queue: an edit made meanwhile waits and is written to the bookmark
+   * at its new URL. Written beside the move, it reached the old bookmark just
+   * before that was deleted, and the item said synced (2026-12-24).
    */
-  [/^\/api\/issues\/([^/]+)\/items\/([^/]+)\/move-bookmark$/, 'POST', async (_ctx, [id, itemId]) => {
+  [/^\/api\/issues\/([^/]+)\/items\/([^/]+)\/move-bookmark$/, 'POST', async (_ctx, [id, itemId]) => inWriteQueue(id!, itemId!, async () => {
     const item = requireIssue(id!).items[itemId!];
     if (!item) throw new HttpError(404, `no item ${itemId}`);
     if (item.source !== 'Pinboard' || !item.source_url) {
@@ -1534,7 +1555,7 @@ const routes: Route[] = [
       data: { action: 'move-bookmark', from, to, removed: moved.removed },
     }]);
     return { ...response, result: { removed: moved.removed } };
-  }],
+  })],
 
   /**
    * Move a link between Notable and Briefly. One editorial gesture with a
@@ -1836,7 +1857,11 @@ const routes: Route[] = [
     if (sharesPosting.has(share.id)) throw new HttpError(409, 'this blog post is already being posted');
     sharesPosting.add(share.id);
     try {
-      const url = await microblog.createPost({ title: share.title, content: share.text, category: ['Weekly Thing'] });
+      // An earlier try can have made the post and lost the answer. So look
+      // for it first: the same words, since this share was started, under no
+      // other share. Finding it finishes this one without a second post.
+      const post = { title: share.title, content: share.text, category: ['Weekly Thing'] };
+      const url = await microblog.findPost(post, share.created_at, store.sharedBlogUrls()) ?? await microblog.createPost(post);
       store.record(id!, { kind: 'share', summary: `Blog post published — ${url}`, data: { destination: 'blog', action: 'published' } });
       return {
         share: store.updateShare(share.id, { state: 'shared', shared_at: new Date().toISOString(), url }),

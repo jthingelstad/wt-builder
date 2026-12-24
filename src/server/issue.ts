@@ -155,6 +155,8 @@ export interface SweepReport {
   gone: number;
   /** Items edited both here and at the source; local copies are kept. */
   conflicts: number;
+  /** The sources this scan could not read, by name: what is there now is not in the issue. */
+  unread: string[];
   window: { from: string; to: string };
   candidates: Candidate[];
   /** One line per thing that happened, for the issue's event log. */
@@ -208,6 +210,8 @@ export interface SweepFetch {
    * (review 2026-09-27, §1.2). applySweep leaves such an item alone.
    */
   seen: Map<string, { snapshot: string; sync_state?: string }>;
+  /** Sources that could not be read, by name. */
+  unread: string[];
 }
 
 /** A snapshot as a comparable string: saved and re-read, a row keeps its key order. */
@@ -220,15 +224,18 @@ export async function fetchForSweep(doc: IssueDoc, skipPosts: string[] = []): Pr
   const seen: SweepFetch['seen'] = new Map(
     Object.entries(doc.items).map(([id, item]) => [id, { snapshot: snapshotKey(item), sync_state: item.sync_state }]),
   );
+  const failed = new Set<string>();
   const [links, posts] = await Promise.all([
     pinboard.sweepPinboard(window).catch((e) => {
       serviceLog.warn(`[sweep] Pinboard failed: ${(e as Error).message}`);
+      failed.add('Pinboard');
       return [] as Candidate[];
     }),
     // A blog post a share made announces an issue: never Journal (skipPosts,
     // the route passes sharedBlogUrls; docs/share-plan.md).
     microblog.sweepMicroblog(window, skipPosts).catch((e) => {
       serviceLog.warn(`[sweep] Micro.blog failed: ${(e as Error).message}`);
+      failed.add('Micro.blog');
       return [] as Candidate[];
     }),
   ]);
@@ -238,6 +245,7 @@ export async function fetchForSweep(doc: IssueDoc, skipPosts: string[] = []): Pr
     mb = await microblog.remoteIndex();
   } catch (e) {
     serviceLog.warn(`[sweep] Micro.blog reconcile skipped: ${(e as Error).message}`);
+    failed.add('Micro.blog');
   }
 
   // Only what the window will keep is worth a round trip — plus a fallen-out
@@ -253,6 +261,7 @@ export async function fetchForSweep(doc: IssueDoc, skipPosts: string[] = []): Pr
       bookmarks.set(item.source_url, await pinboard.fetchBookmark(item.source_url));
     } catch (e) {
       serviceLog.warn(`[sweep] Pinboard reconcile skipped for ${item.source_url}: ${(e as Error).message}`);
+      failed.add('Pinboard');
     }
     if (!item.published_at) {
       const time = await pinboard.captureTime(item.source_url);
@@ -260,7 +269,7 @@ export async function fetchForSweep(doc: IssueDoc, skipPosts: string[] = []): Pr
     }
   }
 
-  return { window, links, posts, bookmarks, microblog: mb, captureTimes, seen };
+  return { window, links, posts, bookmarks, microblog: mb, captureTimes, seen, unread: [...failed] };
 }
 
 /**
@@ -400,7 +409,7 @@ export function applySweep(
   }
 
   sortJournal(next);
-  return { doc: next, report: { added, skipped, ...reconciled, window, candidates: [...links, ...posts], log } };
+  return { doc: next, report: { added, skipped, ...reconciled, unread: fetched.unread, window, candidates: [...links, ...posts], log } };
 }
 
 /**

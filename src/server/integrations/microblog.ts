@@ -17,7 +17,7 @@ import { allChannels } from '../../shared/types.ts';
 import type { Window } from '../../shared/dates.ts';
 import { inWindow } from '../../shared/dates.ts';
 import { config, credentials } from '../config.ts';
-import { sourceMoved, type RemoteFields } from '../reconcile.ts';
+import { norm, sourceMoved, type RemoteFields } from '../reconcile.ts';
 
 const MICROPUB = 'https://micro.blog/micropub';
 
@@ -287,6 +287,25 @@ export async function createPost(post: { title?: string; content: string; catego
   const location = res.headers.get('location');
   if (!location) throw new Error(`Micro.blog answered ${res.status} without the new post's URL`);
   return location;
+}
+
+/**
+ * The post an earlier try at `createPost` made, when there is one: the same
+ * title and words, published since `since`, at none of the `taken` URLs. A
+ * read that fails throws, so a post is never made while unsure.
+ */
+export async function findPost(
+  post: { title?: string; content: string }, since: string, taken: string[] = [],
+): Promise<string | undefined> {
+  const has = new Set(taken.map(sameAddress));
+  const from = Date.parse(since) - 60_000;
+  for (const item of await fetchSource()) {
+    const p = item.properties ?? {};
+    const url = first(p.url);
+    if (!url || isUnpublished(item) || has.has(sameAddress(url)) || !(Date.parse(first(p.published)) >= from)) continue;
+    if (norm(first(p.name)) === norm(post.title) && norm(first(p.content)) === norm(post.content)) return url;
+  }
+  return undefined;
 }
 
 /** A post URL compared as an address: no scheme, no trailing slash, any case of host. */

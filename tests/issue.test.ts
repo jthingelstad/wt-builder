@@ -664,7 +664,7 @@ describe('window-derived inclusion', () => {
     const before = docWith('2026-09-01T09:00:00-05:00');
     const fetched: import('../src/server/issue.ts').SweepFetch = {
       window: windowOf(before), links: [], posts: [],
-      bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(),
+      bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(), unread: [],
     };
     const edited = updateItem(before, 'i-0', { commentary: 'Typed while the scan ran' });
     const { doc } = issues.applySweep(edited, fetched);
@@ -1153,7 +1153,7 @@ describe('section removal', () => {
         url: 'https://www.thingelstad.com/new.html', body: 'Posted while Journal was gone.',
         published_at: '2026-09-01T10:00:00-05:00',
       }],
-      bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(),
+      bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(), unread: [],
     };
     const swept = issues.applySweep(removed, fetched).doc;
     const link = Object.keys(swept.items).find((id) => swept.items[id]!.source_url === 'https://example.com/new')!;

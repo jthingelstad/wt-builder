@@ -43,7 +43,7 @@ const MIRRORED: Record<string, Mirrored[]> = {
   'Micro.blog': ['title', 'body'],
 };
 
-function norm(v: unknown): string {
+export function norm(v: unknown): string {
   if (Array.isArray(v)) return v.join(' ').trim();
   return unautolink(String(v ?? '')).replace(/\r\n?/g, '\n').trim();
 }
@@ -73,13 +73,15 @@ export function unautolink(text: string): string {
  * Write-back asks this before replacing the record: a remote that no longer
  * matches the base means an edit happened there that no scan has seen, and
  * writing over it would lose it with no conflict ever surfacing — afterward
- * both sides match, so the reconcile has nothing left to catch.
+ * both sides match, so the reconcile has nothing left to catch. A field
+ * that already holds this item's own words did not move against it: an
+ * earlier write landed and its answer was lost, and Retry should finish.
  */
 export function sourceMoved(item: Item, remote: RemoteFields): boolean {
   const fields = MIRRORED[item.source];
   if (!fields) return false;
   const snapshot = item.source_snapshot ?? {};
-  return fields.some((f) => norm(remote[f]) !== norm(snapshot[f]));
+  return fields.some((f) => norm(remote[f]) !== norm(snapshot[f]) && norm(remote[f]) !== norm(item[f]));
 }
 
 /**

@@ -15,7 +15,7 @@ import type { IssueDoc, Share } from '../src/shared/types.ts';
 import { issueWindow } from '../src/shared/dates.ts';
 import { blogContents, carriedRef, foldAt, linkedinContents, linksIssue, plainText, shareLink, startingText, LINKEDIN_FOLD } from '../src/shared/shares.ts';
 
-const { create, createPost } = vi.hoisted(() => ({ create: vi.fn(), createPost: vi.fn() }));
+const { create, createPost, findPost } = vi.hoisted(() => ({ create: vi.fn(), createPost: vi.fn(), findPost: vi.fn() }));
 
 vi.mock('@anthropic-ai/sdk', () => {
   class Anthropic {
@@ -27,6 +27,7 @@ vi.mock('@anthropic-ai/sdk', () => {
 vi.mock('../src/server/integrations/microblog.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/server/integrations/microblog.ts')>()),
   createPost,
+  findPost,
 }));
 
 const work = mkdtempSync(join(tmpdir(), 'wt-shares-'));
@@ -52,6 +53,8 @@ afterAll(async () => {
 beforeEach(() => {
   create.mockReset();
   createPost.mockReset();
+  findPost.mockReset();
+  findPost.mockResolvedValue(undefined);
 });
 
 const fixture = () =>
@@ -238,6 +241,25 @@ describe('a blog share', () => {
     expect(store.getShare(s.id)?.state).toBe('draft');
   });
 
+  it('a retry after a lost answer takes the post the first try made', async () => {
+    sleeping(524);
+    const s = await start('wt524', 'blog');
+    createPost.mockRejectedValue(new Error('The operation was aborted due to timeout'));
+    expect((await call('POST', `wt524/shares/${s.id}/post`)).status).toBe(502);
+    findPost.mockResolvedValue('https://www.thingelstad.com/2026/05/23/made.html');
+    expect((await call('POST', `wt524/shares/${s.id}/post`)).status).toBe(200);
+    expect(createPost).toHaveBeenCalledTimes(1);
+    expect(store.getShare(s.id)).toMatchObject({ state: 'shared', url: 'https://www.thingelstad.com/2026/05/23/made.html' });
+  });
+
+  it('posts nothing when the blog cannot be read first', async () => {
+    sleeping(525);
+    const s = await start('wt525', 'blog');
+    findPost.mockRejectedValue(new Error('Micropub q=source failed: 503'));
+    expect((await call('POST', `wt525/shares/${s.id}/post`)).status).toBe(502);
+    expect(createPost).not.toHaveBeenCalled();
+  });
+
   it('a double click makes one post', async () => {
     sleeping(522);
     const s = await start('wt522', 'blog');
@@ -343,6 +365,30 @@ describe('the sweep skips a share\'s blog post', () => {
         ['http://WWW.thingelstad.com/2026/05/20/announcing.html/'],
       );
       expect(swept.map((c) => c.url)).toEqual(['https://www.thingelstad.com/2026/05/20/about-the-weekly-thing.html']);
+    } finally {
+      vi.unstubAllGlobals();
+      credentials.microblogToken = undefined;
+    }
+  });
+});
+
+describe('findPost', () => {
+  it('finds the same title and words, since the share was started, at no URL already taken', async () => {
+    const { credentials } = await import('../src/server/config.ts');
+    const real = await vi.importActual<typeof import('../src/server/integrations/microblog.ts')>('../src/server/integrations/microblog.ts');
+    credentials.microblogToken = 'test-token';
+    const url = 'https://www.thingelstad.com/2026/05/23/made.html';
+    const properties = { url: [url], name: ['WT524'], content: ['Words.\n'], published: ['2026-05-23T15:05:00Z'] };
+    vi.stubGlobal('fetch', async () => Response.json({ items: [{ type: ['h-entry'], properties }] }));
+    const post = { title: ' WT524', content: 'Words.' };
+    const since = '2026-05-23T15:00:00Z';
+    try {
+      expect(await real.findPost(post, since)).toBe(url);
+      expect(await real.findPost(post, since, [url])).toBeUndefined();
+      expect(await real.findPost(post, '2026-05-23T16:00:00Z')).toBeUndefined();
+      expect(await real.findPost({ ...post, content: 'Other words.' }, since)).toBeUndefined();
+      vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+      await expect(real.findPost(post, since)).rejects.toThrow('503');
     } finally {
       vi.unstubAllGlobals();
       credentials.microblogToken = undefined;

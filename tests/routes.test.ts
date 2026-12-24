@@ -1654,9 +1654,50 @@ describe('a scan that finds the issue published when it lands is dropped', () =>
 // Started on send day, a new issue took the date of the one just sent: its
 // sweep brought last week's links back, and holding them out wrote
 // `_exclude` onto bookmarks already published (review 2026-09-27, §3).
+describe('a scan that could not read a source', () => {
+  it('says which, in the answer and in the log, and takes nothing for deleted', async () => {
+    const store = await import('../src/server/db.ts');
+    const created = await fetch(`${base}/api/issues`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ number: 990047, publication_date: '2028-02-05' }),
+    });
+    const id = (await created.json()).issue.issue.id as string;
+    try {
+      // No tokens in the tests: neither source can be read.
+      const res = await fetch(`${base}/api/issues/${id}/sweep`, { method: 'POST', body: '{}' });
+      expect(res.status).toBe(200);
+      expect((await res.json()).report.unread.sort()).toEqual(['Micro.blog', 'Pinboard']);
+      const events = (await (await fetch(`${base}/api/issues/${id}/events`)).json()).events as { kind: string; summary: string }[];
+      expect(events.find((e) => e.kind === 'sweep')?.summary).toContain('could not read');
+    } finally {
+      store.deleteIssue(id);
+    }
+  });
+});
+
 describe('one issue per Saturday, and a new one starts after the latest', () => {
   const create = (body: Record<string, unknown>) => fetch(`${base}/api/issues`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  it('settings cannot move an issue onto another one\'s Saturday; its own is no clash', async () => {
+    const store = await import('../src/server/db.ts');
+    const ids: string[] = [];
+    for (const [number, publication_date] of [[990048, '2028-03-04'], [990049, '2028-03-11']] as const) {
+      ids.push((await (await create({ number, publication_date })).json()).issue.issue.id as string);
+    }
+    const settings = (body: Record<string, unknown>) => fetch(`${base}/api/issues/${ids[1]}/settings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    try {
+      const res = await settings({ publication_date: '2028-03-04' });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toContain('WT990048');
+      expect(store.getIssue(ids[1]!)!.doc.issue.publication_date).toBe('2028-03-11');
+      expect((await settings({ publication_date: '2028-03-11', number: 990050 })).status).toBe(200);
+    } finally {
+      ids.forEach((id) => store.deleteIssue(id));
+    }
   });
 
   it('a date another issue holds is refused, naming that issue, and nothing is created', async () => {

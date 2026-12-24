@@ -205,6 +205,8 @@ export const api = {
     post(`/issues/${id}/sweep`, keepOutside ? { keep_outside: true } : {}) as Promise<IssueResponse & { report: {
       added: number; skipped: number;
       refreshed: number; gone: number; conflicts: number;
+      /** The sources the scan could not read, by name. */
+      unread: string[];
       window: { from: string; to: string };
     } }>,
 
