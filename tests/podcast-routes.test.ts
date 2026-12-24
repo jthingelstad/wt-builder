@@ -180,6 +180,16 @@ describe('episodes', () => {
     expect((await call('PATCH', '/episodes/at2', { date: '2026-10-11T19:00:00-05:00' })).status).toBe(200);
   });
 
+  it('a date is one line of ISO 8601: a string that would add frontmatter lines is refused', async () => {
+    await call('POST', '/episodes', {});
+    await call('PATCH', '/episodes/at2', { date: '2026-10-11T19:00:00-05:00' });
+    for (const date of ['junk\ntitle: Pwned\nOct 11 2026 19:00 +05:00', '2026-10-11T19:00:00-05:00\ntitle: Pwned', 'Oct 11 2026 19:00 GMT-05:00']) {
+      const r = await call('PATCH', '/episodes/at2', { date });
+      expect(r.status, date).toBe(400);
+    }
+    expect((await call('GET', '/episodes/at2')).json.episode.episode.date).toBe('2026-10-11T19:00:00-05:00');
+  });
+
   it('a missing episode is a 404', async () => {
     expect((await call('GET', '/episodes/at99')).status).toBe(404);
   });

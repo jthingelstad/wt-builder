@@ -78,6 +78,29 @@ export function centralIso(ms: number): string {
   return `${w.y}-${pad(w.mo)}-${pad(w.d)}T${pad(w.hh)}:${pad(w.mm)}:${pad(seconds)}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+/**
+ * Whether a string is an episode date: one line of ISO 8601 with a time and
+ * an offset, `2026-10-11T19:00:00-05:00` (seconds and a fraction optional,
+ * `Z` allowed), naming a day and a time that exist. Nothing else.
+ *
+ * The date is written raw into Another's frontmatter and the GUID, the
+ * permalink, the audio path and the ID3 year are cut from it, so "does
+ * Date.parse take it" is not the test: Date.parse takes `Oct 11 2026 19:00
+ * GMT-05:00` (an ID3 year of "Oct ") and takes a string with line breaks in
+ * it, whose extra lines Another's parser would read as frontmatter.
+ */
+export function isEpisodeDate(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d, hh, mm, ss, oh, om] = m.slice(1).map((n) => (n === undefined ? 0 : Number(n))) as [number, number, number, number, number, number, number, number];
+  // Date.UTC rolls 31 February into March; a day that comes back different was never one.
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return false;
+  if (hh > 23 || mm > 59 || ss > 59 || oh > 14 || om > 59) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
 /** `00N-slug`: the episode file's name in content/episodes/, and its transcript's. */
 export function episodeStem(number: number, slug: string): string {
   return `${String(number).padStart(3, '0')}-${slug}`;
@@ -142,6 +165,7 @@ export function audioSecondsValue(seconds: number): string {
 export function episodeMarkdown(doc: EpisodeDoc, audio: AudioFacts): string {
   const e = doc.episode;
   if (!e.date) throw new Error('the episode has no date: it is stamped when the recording is mastered');
+  if (!isEpisodeDate(e.date)) throw new Error('the episode date is not one line of ISO 8601 with a time and an offset');
   if (!Number.isInteger(audio.bytes) || audio.bytes <= 0) throw new Error(`the mp3's size is not a byte count: ${audio.bytes}`);
   if (!Number.isFinite(audio.seconds) || audio.seconds <= 0) throw new Error(`the mp3's running time is not a duration: ${audio.seconds}`);
 
@@ -213,7 +237,7 @@ export function validate(doc: EpisodeDoc): Problem[] {
   if (/^\d+-/.test(e.slug)) blocks('The slug must not start with a number: the file name carries the number.');
   if (!Number.isInteger(e.number) || e.number < 1) blocks('The episode needs a positive whole number.');
   if (!e.date) blocks('The episode has no date. It is stamped when the recording is mastered.');
-  else if (!/(?:Z|[+-]\d{2}:?\d{2})$/.test(e.date) || Number.isNaN(Date.parse(e.date))) {
+  else if (!isEpisodeDate(e.date)) {
     blocks('The date must be a full date and time with an offset: the GUID comes from its UTC day.');
   }
   if (!doc.audio) blocks('No mastered audio. Drop the edited recording first.');

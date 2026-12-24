@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EpisodeDoc } from '../src/shared/podcast/types.ts';
 import {
-  audioRepoPath, audioSecondsValue, centralIso, episodeMarkdown, episodeStem, guidFor, mentionedSection,
+  audioRepoPath, audioSecondsValue, centralIso, episodeMarkdown, episodeStem, guidFor, isEpisodeDate, mentionedSection,
   packageTextFiles, permalink, slugFromTitle, transcriptText, validate,
 } from '../src/shared/podcast/contract.ts';
 import { computePermalink, parseFrontmatter } from './podcast-vendored-parser.ts';
@@ -179,6 +179,35 @@ describe('validation blocks what the parser would misread', () => {
 
   it('a date without an offset blocks: the GUID hangs on its UTC day', () => {
     expect(blocking(episode({ date: '2026-09-14' })).length).toBeGreaterThan(0);
+  });
+
+  // Date.parse takes all of these, and each ends in an offset: the old check
+  // passed them. The first writes two more lines into the frontmatter.
+  const NOT_DATES = [
+    'junk\ntitle: Pwned\nOct 11 2026 19:00 +05:00',
+    '2026-10-11T19:00:00-05:00\ntitle: Pwned',
+    'title: Pwned\n2026-10-11T19:00:00-05:00',
+    'Oct 11 2026 19:00 GMT-05:00',
+    '2026-10-11 19:00:00-05:00',
+    '2026-10-11T19:00:00-0500',
+    '2026-10-11T19:00:00',
+    '2026-02-31T19:00:00-06:00',
+    '2026-10-11T25:00:00-05:00',
+    ' 2026-10-11T19:00:00-05:00',
+  ];
+
+  it('only one line of ISO 8601 with a time and an offset is an episode date', () => {
+    for (const ok of ['2026-10-11T19:00:00-05:00', '2026-10-12T00:00:00Z', '2026-10-11T19:00-05:00', '2026-10-11T19:00:00.250+05:30', centralIso(Date.parse('2026-12-24T09:00:00Z'))]) {
+      expect(isEpisodeDate(ok), ok).toBe(true);
+    }
+    for (const bad of [...NOT_DATES, '', undefined, 20261011]) expect(isEpisodeDate(bad), String(bad)).toBe(false);
+  });
+
+  it('a date that is anything else blocks, and is never written into the frontmatter', () => {
+    for (const date of NOT_DATES) {
+      expect(blocking(episode({ date })).length, date).toBeGreaterThan(0);
+      expect(() => episodeMarkdown(episode({ date }), AUDIO), date).toThrow('episode date');
+    }
   });
 
   it('a slug outside the safe alphabet, or led by a number, blocks', () => {
