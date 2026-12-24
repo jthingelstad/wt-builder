@@ -81,7 +81,8 @@ export function centralIso(ms: number): string {
 /**
  * Whether a string is an episode date: one line of ISO 8601 with a time and
  * an offset, `2026-10-11T19:00:00-05:00` (seconds and a fraction optional,
- * `Z` allowed), naming a day and a time that exist. Nothing else.
+ * `Z` allowed, and the offset's colon optional as it always was: `-0500`),
+ * naming a day and a time that exist. Nothing else.
  *
  * The date is written raw into Another's frontmatter and the GUID, the
  * permalink, the audio path and the ID3 year are cut from it, so "does
@@ -91,7 +92,7 @@ export function centralIso(ms: number): string {
  */
 export function isEpisodeDate(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):?(\d{2}))$/.exec(value);
   if (!m) return false;
   const [y, mo, d, hh, mm, ss, oh, om] = m.slice(1).map((n) => (n === undefined ? 0 : Number(n))) as [number, number, number, number, number, number, number, number];
   // Date.UTC rolls 31 February into March; a day that comes back different was never one.
