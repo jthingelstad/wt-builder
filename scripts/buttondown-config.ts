@@ -35,6 +35,13 @@ try {
 }
 
 const API = 'https://api.buttondown.com/v1';
+
+/**
+ * Automations that stay in Buttondown only, by id: pull writes no file for
+ * them, so diff and push never see them. This repository is public, and not
+ * every rule about who is tagged belongs in it (Jamie, 2026-12-24).
+ */
+const NOT_KEPT = new Set(['aut_3vrg641m4d90f9xn5q5kd2q4mq']);
 const OUT = join(ROOT, 'buttondown');
 
 const KEY = process.env.BUTTONDOWN_API_KEY;
@@ -115,6 +122,7 @@ async function pull() {
 
   const automations = (await call('/automations')).results ?? [];
   for (const a of automations) {
+    if (NOT_KEPT.has(a.id)) continue;
     const name = slug(a.name);
     const dir = join(OUT, 'automations');
     const copy = structuredClone(a);
