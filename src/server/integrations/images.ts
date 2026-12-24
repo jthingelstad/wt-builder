@@ -18,6 +18,7 @@ import exifReader from 'exif-reader';
 
 import type { IssueDoc, Item } from '../../shared/types.ts';
 import { config } from '../config.ts';
+import { fetchPublic, readBytesWithin } from './page.ts';
 
 /**
  * 1200px wide, so a 600px display slot stays sharp on a 2x screen without
@@ -92,6 +93,29 @@ async function alreadyThere(key: string): Promise<boolean> {
 }
 
 /**
+ * The most of one picture that is read. An original from a phone is a few
+ * megabytes and a ProRAW export tens of them; past this it is not a picture
+ * for an email, and the whole body is held in memory to be re-encoded.
+ */
+export const IMAGE_BYTES = 100_000_000;
+
+/**
+ * One picture's bytes, from the public web only. The URL is whatever a swept
+ * post or a pasted item names, and what is fetched is re-encoded and put on
+ * the public CDN, so this goes through the link wand's guard (page.ts): every
+ * hop of a redirect is refused when it is, or resolves to, a loopback,
+ * private or tailnet address, and the read stops at IMAGE_BYTES.
+ */
+export async function fetchImage(source: string, max = IMAGE_BYTES): Promise<Buffer> {
+  const res = await fetchPublic(source, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`fetch ${source} failed: ${res.status} ${res.statusText}`);
+  }
+  return readBytesWithin(res, max);
+}
+
+/**
  * Fetch, resize, re-encode, and store one image. Returns the public URL.
  * Images already on the CDN are returned unchanged.
  */
@@ -99,9 +123,7 @@ export async function rehost(source: string, issueNumber: number): Promise<Rehos
   const key = keyFor(issueNumber, source);
   const url = `https://${CDN_HOST}/${key}`;
 
-  const res = await fetch(source, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`fetch ${source} failed: ${res.status} ${res.statusText}`);
-  const original = Buffer.from(await res.arrayBuffer());
+  const original = await fetchImage(source);
 
   const pipeline = sharp(original)
     // `withoutEnlargement` so a small image is re-encoded but never upscaled.

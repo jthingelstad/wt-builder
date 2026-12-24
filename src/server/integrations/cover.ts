@@ -24,7 +24,7 @@ import sharp from 'sharp';
 import type { IssueDoc } from '../../shared/types.ts';
 import { planEdition } from '../../shared/render/plan.ts';
 import { config } from '../config.ts';
-import { CDN_HOST } from './images.ts';
+import { CDN_HOST, fetchImage } from './images.ts';
 import { log } from '../log.ts';
 
 /** The archive page's social card. */
@@ -73,11 +73,12 @@ async function sourceBytes(url: string | null): Promise<{ bytes: Buffer; from: s
   if (url) {
     // A dead host (TinyLetter's gallery, WT2) refuses the connection rather
     // than answering 404; that is the same missing photo, not a failed issue.
-    const res = await fetch(url, { signal: AbortSignal.timeout(60_000) }).catch((err: Error) => err);
-    if (!(res instanceof Error) && res.ok) {
-      return { bytes: Buffer.from(await res.arrayBuffer()), from: url, fallback: false };
-    }
-    const why = res instanceof Error ? res.message : res.status;
+    // Through the same guard as a rehosted image (images.ts, fetchImage):
+    // the public web only, and no more than IMAGE_BYTES of it. A refused or
+    // oversized photo is a missing photo too.
+    const got = await fetchImage(url).catch((err: Error) => err);
+    if (!(got instanceof Error)) return { bytes: got, from: url, fallback: false };
+    const why = got.message;
     log.warn(`[cover] could not fetch ${url}: ${why}; falling back to show art, and leaving any live banner as it is`);
   }
   if (!existsSync(SHOW_ART)) {
