@@ -162,6 +162,21 @@ export function actionOf(f: Pick<LinkFinding, 'url' | 'result' | 'gift'>): LinkA
   return undefined;
 }
 
+/** The note on a link whose host did not resolve (link-check.ts). */
+export const NO_HOST = 'no such host';
+
+/**
+ * Dead only because the name did not resolve when it was asked. That is
+ * what a registration that lapsed says, and also what every link says while
+ * this machine's resolver is down for a minute. So it reads as dead, and it
+ * is asked again: by the check on arrival after a while, and by the send
+ * legs before they refuse (unlike a 404 or a 410, which the site itself
+ * said, and which stays as it is).
+ */
+export function unresolved(result: LinkResult | undefined): boolean {
+  return result?.verdict === 'dead' && result.status === undefined && result.note === NO_HOST;
+}
+
 export interface LinkFindings {
   links: LinkFinding[];
   dead: LinkFinding[];

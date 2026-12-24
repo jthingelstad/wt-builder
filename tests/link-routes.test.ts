@@ -158,6 +158,66 @@ describe('the dead-link gate on the website and email legs', () => {
   });
 });
 
+describe('a link whose host did not resolve', () => {
+  const BLIP = 'https://blip.example/story';
+  const noHost = () => Object.assign(new Error('getaddrinfo ENOTFOUND blip.example'), { code: 'ENOTFOUND' });
+  /** The resolver is down: every lookup says no such host. */
+  const resolverDown = () => usePages(async (url) => { fetched.push(url); throw noHost(); });
+
+  for (const destination of ['website', 'buttondown'] as const) {
+    it(`${destination}: is asked again before the leg refuses, and is not dead once it answers`, async () => {
+      const id = await draft(destination === 'website' ? 990150 : 990151, BLIP);
+      resolverDown();
+      const checked = await post(`/api/issues/${id}/links/check`);
+      expect(checked.body.issue.link_check.results[BLIP]).toMatchObject({ verdict: 'dead', note: 'no such host' });
+      // Every link in the issue reads dead, the fine one too.
+      expect(Object.values(checked.body.issue.link_check.results).map((r: any) => r.verdict)).toEqual(['dead', 'dead']);
+
+      // The resolver is back when the leg goes.
+      fetched = [];
+      usePages(async (url) => { fetched.push(url); return page(200, url); });
+      const res = await post(`/api/issues/${id}/send/${destination}`);
+      expect(res.body.code).not.toBe('dead_links');
+      expect(fetched).toEqual(expect.arrayContaining([BLIP, 'https://example.org/fine']));
+      const doc = store.getIssue(id)!.doc;
+      expect(doc.link_check!.results[BLIP]!.verdict).toBe('ok');
+      expect(doc.link_check!.accepted).toBeUndefined();
+    });
+  }
+
+  it('still refuses when the host still does not resolve', async () => {
+    const id = await draft(990152, BLIP);
+    resolverDown();
+    await post(`/api/issues/${id}/links/check`);
+    fetched = [];
+    const res = await post(`/api/issues/${id}/send/website`);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('dead_links');
+    expect(fetched).toContain(BLIP);
+  });
+
+  it('a 404 is the site\'s own word: the leg does not fetch it again', async () => {
+    const id = await draft(990153, DEAD);
+    await post(`/api/issues/${id}/links/check`);
+    fetched = [];
+    const res = await post(`/api/issues/${id}/send/website`);
+    expect(res.body.code).toBe('dead_links');
+    expect(fetched).toEqual([]);
+  });
+
+  it('one Jamie kept is not asked again', async () => {
+    const id = await draft(990154, BLIP);
+    resolverDown();
+    await post(`/api/issues/${id}/links/check`);
+    await post(`/api/issues/${id}/items/link-one/link`, { action: 'keep', url: BLIP });
+    await post(`/api/issues/${id}/items/link-one/link`, { action: 'keep', url: 'https://example.org/fine' });
+    fetched = [];
+    const res = await post(`/api/issues/${id}/send/website`);
+    expect(res.body.code).not.toBe('dead_links');
+    expect(fetched).toEqual([]);
+  });
+});
+
 describe('the blocklist gate on the email leg', () => {
   // example.org (the commentary's link) is on URIBL's red list here.
   const listing = {

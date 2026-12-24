@@ -14,6 +14,9 @@
  * and one confirm on the Send card; `?force=1` sends anyway and records the
  * links as accepted, so a re-send does not ask again. A site that turns
  * checkers away (403, 429, 5xx, a timeout) is "unchecked", never "dead".
+ * A host that did not resolve is dead, but only until it is asked again: the
+ * legs fetch such a link once more before refusing, and the check on
+ * arrival does after a while, because a resolver blip says the same thing.
  *
  * Nothing here rewrites a link. A suggestion is applied to the rendered link
  * only when Jamie clicks it (`canonical_url`); `source_url` is the Pinboard
@@ -22,7 +25,7 @@
 
 import type { IssueDoc, LinkResult } from '../shared/types.ts';
 import { linkKey, withoutTracking } from '../shared/links.ts';
-import { downgrades, giftOf, issueLinks } from '../shared/link-findings.ts';
+import { downgrades, giftOf, issueLinks, NO_HOST } from '../shared/link-findings.ts';
 import { fetchPublicFollow, readCapped } from './integrations/page.ts';
 import { OFFLINE } from './config.ts';
 
@@ -165,7 +168,10 @@ export async function checkLink(url: string, fetcher: Fetcher = pages, now = () 
   } catch (err) {
     const code = errorCode(err);
     if (code === 'ENOTFOUND') {
-      return { verdict: 'dead', note: 'no such host', checked_at };
+      // Dead as far as this lookup knows. A resolver that is down says the
+      // same of every host, so this one verdict is asked again later
+      // (link-findings.ts, unresolved).
+      return { verdict: 'dead', note: NO_HOST, checked_at };
     }
     // The https address fails: plain http is the right link when it works.
     if (/^https:/i.test(url) && HTTPS_FAILS.test(code)) {

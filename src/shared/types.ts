@@ -394,7 +394,8 @@ export interface LinkResult {
    * ok: it answered 200 where it says. moved: it answered, from somewhere
    * else (a redirect, a shortener, the page's own canonical, or tracking to
    * drop) and `suggestion` says where. dead: 404, 410, no such host, or a
-   * redirect to the site's front page. unchecked: the site would not say
+   * redirect to the site's front page (no such host is asked again before
+   * a send refuses: link-findings.ts, unresolved). unchecked: the site would not say
    * (403, 429, 5xx, a timeout) - never read as dead.
    */
   verdict: 'ok' | 'moved' | 'dead' | 'unchecked';

@@ -11,8 +11,8 @@
  * after it, and their results are applied to a fresh read, synchronously
  * (the rule for every handler that awaits the network: never save the copy
  * you read). Only what is owed is fetched: a link never checked, a domain
- * never looked up, and a link the site would not answer for, again after
- * RECHECK. One answer per URL serves every issue for a while (`cache`), so a
+ * never looked up, and a link the site would not answer for or whose host
+ * did not resolve, again after RECHECK. One answer per URL serves every issue for a while (`cache`), so a
  * re-scan or a second issue linking the same page asks nothing.
  *
  * Polite: a few fetches at a time, after the edits have settled for a
@@ -24,7 +24,7 @@
  */
 
 import type { DomainResult, IssueDoc, LinkResult } from '../shared/types.ts';
-import { findingsSummary, linkFindings } from '../shared/link-findings.ts';
+import { findingsSummary, linkFindings, unresolved } from '../shared/link-findings.ts';
 import { emailDomains, type EmailDomain } from '../shared/deliverability.ts';
 import { applyLinkCheck, checkLinks, pagesHandedIn } from './link-check.ts';
 import { applyDomainCheck, checkDomains, dnsHandedIn } from './domain-check.ts';
@@ -85,6 +85,11 @@ export function owed(doc: IssueDoc, now = Date.now()): { urls: string[]; domains
     urls.push(...lf.pending.map((l) => l.url));
     urls.push(...lf.unchecked
       .filter((l) => now - Date.parse(l.result!.checked_at) > ARRIVAL.recheckMs)
+      .map((l) => l.url));
+    // A host that did not resolve, and that Jamie has not kept: the resolver
+    // may have been the one that was down.
+    urls.push(...lf.unaccepted
+      .filter((l) => unresolved(l.result) && now - Date.parse(l.result!.checked_at) > ARRIVAL.recheckMs)
       .map((l) => l.url));
   }
   const held = doc.domain_check?.results ?? {};

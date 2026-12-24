@@ -543,8 +543,12 @@ finished, what is half-finished, and what has never run.
   `409 dead_links` while a dead link is not kept: the Send card's action
   becomes **Commit with dead links…** / **Send with dead links…**, and
   `?force=1` records the dead links as kept ("Override — website: … sent
-  with N dead links"), so the next send does not ask. Moved links never
-  gate. **The Send view has one line** for the link and email checks:
+  with N dead links"), so the next send does not ask. A link that is dead
+  only because its host did not resolve ("no such host", no status) is
+  fetched once more by the legs before they refuse, and by the check on
+  arrival after six hours, unless it is kept: a resolver that drops for a
+  minute says that of every link (2026-12-24). A 404 or 410 is not asked
+  again. Moved links never gate. **The Send view has one line** for the link and email checks:
   green "Links and email: nothing to act on." when clear, amber naming each
   row with something open (a jump back to it in the editor) and what is the
   whole email's (its size, a listed domain no row prints). Offline
