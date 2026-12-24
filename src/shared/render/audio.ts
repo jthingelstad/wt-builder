@@ -17,7 +17,7 @@
 
 import { taggedUrl } from '../outbound.ts';
 import type { IssueDoc, Item } from '../types.ts';
-import { spokenLongDate, wallClock, weekday } from '../dates.ts';
+import { spokenLongDate, wallClock } from '../dates.ts';
 import { askThingyUrl, echoBlock } from '../echoes.ts';
 import { linkUrl } from '../links.ts';
 import { videoTags } from '../body.ts';
@@ -324,10 +324,6 @@ function withLead(lead: string, pieces: Piece[]): Piece[] {
 }
 
 /** "Link 1 of 5. Title. Commentary." — the count is of items in this edition. */
-export function linkBlock(item: Item, index: number, total: number): string {
-  return linkPieces(item, index, total)[0]?.text ?? '';
-}
-
 function linkPieces(item: Item, index: number, total: number): Piece[] {
   return withLead(`Link ${index} of ${total}. ${spokenTitle(item.title)}`.trim(), prosePieces(item.commentary));
 }
@@ -642,10 +638,4 @@ export function audioScript(doc: IssueDoc): ScriptBlock[] {
  */
 export function renderAudio(doc: IssueDoc): string {
   return audioScript(doc).map((b) => b.text).join('\n\n') + '\n';
-}
-
-/** Spoken date form, used by the podcast description rather than the script. */
-export function spokenDate(iso: string): string {
-  const w = wallClock(iso);
-  return w ? `${weekday(w)}` : '';
 }

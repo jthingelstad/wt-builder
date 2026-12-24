@@ -151,14 +151,14 @@ export const config = {
   pinboardWriteBack: optional('WT_BUILDER_PINBOARD_WRITEBACK') === 'true',
   /** Write-back mutates a published post; explicit opt-in. */
   microblogWriteBack: optional('WT_BUILDER_MICROBLOG_WRITEBACK') === 'true',
-  blogUrl: optional('MICROBLOG_BLOG_URL') ?? 'https://www.thingelstad.com',
 
   /** Rehost and resize remote images onto the CDN before sending. */
   rehostImages: optional('WT_BUILDER_REHOST_IMAGES') !== 'false',
   awsRegion: optional('AWS_DEFAULT_REGION') ?? 'us-east-1',
   /**
    * The publishing bus (integrations/publishing.ts): the EventBridge bus
-   * every send announces itself on, owned by the sync stack. Unset means the
+   * every send announces itself on, owned by projects-sysadmin's
+   * publishing-bus stack since Sync was retired (2026-12-05). Unset means the
    * default bus; set but empty turns announcing off.
    */
   publishingBus: publishingBusFrom(process.env.WT_BUILDER_PUBLISHING_BUS),

@@ -165,10 +165,6 @@ function requireKey(): string {
   return key;
 }
 
-export function isConfigured(): boolean {
-  return Boolean(credentials.openaiKey);
-}
-
 export interface SpeakOptions {
   voice?: string;
   model?: string;

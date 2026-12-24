@@ -248,16 +248,6 @@ async function blobContents(repo: string, shas: string[], cache: Map<string, str
   }
 }
 
-/** Many files' current content at one commit, null where absent — one tree read, not one per file. */
-export async function readFiles(paths: string[], target: RepoTarget = {}): Promise<Map<string, string | null>> {
-  const { repo, branch } = targetOf(target);
-  const { tree } = await head(repo, branch);
-  const blobs = await treeBlobs(repo, tree);
-  const cache = new Map<string, string>();
-  await blobContents(repo, paths.map((p) => blobs.get(p)).filter((s): s is string => Boolean(s)), cache);
-  return new Map(paths.map((p) => [p, blobs.has(p) ? cache.get(blobs.get(p)!)! : null]));
-}
-
 /**
  * Commit edits to files as they stand **at commit time**, as one commit.
  * `edit` gets each path's current content and returns its new content, or
