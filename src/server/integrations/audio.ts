@@ -22,8 +22,8 @@
  */
 
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -213,8 +213,9 @@ export function pieceKey(text: string, voice: string, model = TTS_MODEL, speed =
  * Where every spoken piece lives for good: the CDN bucket, one prefix, each
  * piece under its key. Synthesis is the only paid step in the audio edition,
  * and until 2026-09-22 its output lived only in `data/tts-cache/` on one Mac,
- * outside every backup. A piece is written here before it is written locally,
- * so a piece on this disk is always a piece in the store; the local directory
+ * outside every backup. A new piece is put here before it takes its place in
+ * the local cache (`speakCached`), so a piece cached since then is a piece in
+ * the store; the local directory
  * is a cache of the store and can be emptied at any time. Public like the
  * rest of the bucket, unenumerable like the rest of the bucket, and each is a
  * fragment of a transcript that is already published.
@@ -235,55 +236,113 @@ async function storedPiece(key: string): Promise<Buffer | null> {
   }
 }
 
+/** Put a new piece in the store. A dropped connection gets two more goes before the run fails. */
+async function storePiece(key: string, audio: Buffer): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await store().send(new PutObjectCommand({ Bucket: CDN_HOST, Key: key, Body: audio, ContentType: 'audio/mpeg' }));
+      return;
+    } catch (err) {
+      if (attempt >= 2) throw err;
+      await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+    }
+  }
+}
+
+/** What `speakCached` reaches outside itself for; a test hands it stand-ins. */
+export interface PieceDeps {
+  speak: (text: string, voice: string) => Promise<Buffer>;
+  /** The piece's peak in dB; at or under `SILENT_DB` it is silence. */
+  peak: (path: string) => Promise<number>;
+  stored: (key: string) => Promise<Buffer | null>;
+  put: (key: string, audio: Buffer) => Promise<void>;
+  /** Wait before another go at the synthesizer. */
+  wait: (ms: number) => Promise<void>;
+}
+
+const PIECE_DEPS: PieceDeps = {
+  speak: (text, voice) => speak(text, { voice, speed: TTS_SPEED }),
+  peak: (path) => peakDb(path),
+  stored: storedPiece,
+  put: storePiece,
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+};
+
 /**
  * Speak one block: from the local cache, else from the store, else from the
  * synthesizer — and into the store and the cache when it is new. Rate limits
  * are retried with a backoff; anything else is the caller's failure.
+ *
+ * A piece is at its cache path only whole and only once the store has it.
+ * The bytes go to a temporary name beside it and are renamed in, so a
+ * restart mid-write (every deploy restarts the service) leaves a stray
+ * `.tmp`, never a clipped mp3 that the next run would take for a hit. A new
+ * piece is put in the store before the rename: when the upload fails the
+ * run fails with nothing cached, and the next run says the piece and
+ * uploads it again, where a local-only piece would never have been uploaded.
  */
-async function speakCached(text: string, voice: string, cacheDir: string): Promise<{ path: string; fresh: boolean; silent?: boolean }> {
+export async function speakCached(
+  text: string, voice: string, cacheDir: string, deps: PieceDeps = PIECE_DEPS,
+): Promise<{ path: string; fresh: boolean; silent?: boolean }> {
   const name = `${pieceKey(text, voice)}.mp3`;
   const path = join(cacheDir, name);
   const key = `${TTS_STORE_PREFIX}/${name}`;
-  // A hit is only a hit if it has sound in it: a silent piece stored before
-  // this check existed is spoken again, not served.
-  if (existsSync(path) && (await peakDb(path)) > SILENT_DB) return { path, fresh: false };
-  const stored = await storedPiece(key);
-  if (stored) {
-    await writeFile(path, stored);
-    if ((await peakDb(path)) > SILENT_DB) return { path, fresh: false };
-  }
-  let attempt = 0;
-  let silent = 0;
-  for (;;) {
-    try {
-      const audio = await speak(text, { voice, speed: TTS_SPEED });
-      await writeFile(path, audio);
-      if ((await peakDb(path)) <= SILENT_DB) {
-        // Silence is not what was asked for. Ask again; the synthesizer is
-        // not deterministic. Three silences in a row is a real failure.
-        silent += 1;
-        if (silent >= 3) return { path, fresh: true, silent: true };
-        continue;
+  // Its own name per call: the same words can be two blocks spoken at once.
+  const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    // A hit is only a hit if it has sound in it: a silent piece stored before
+    // this check existed is spoken again, not served.
+    if (existsSync(path) && (await deps.peak(path)) > SILENT_DB) return { path, fresh: false };
+    const stored = await deps.stored(key);
+    if (stored) {
+      await writeFile(tmp, stored);
+      if ((await deps.peak(tmp)) > SILENT_DB) {
+        await rename(tmp, path);
+        return { path, fresh: false };
       }
-      await store().send(new PutObjectCommand({ Bucket: CDN_HOST, Key: key, Body: audio, ContentType: 'audio/mpeg' }));
-      return { path, fresh: true };
-    } catch (err) {
-      // Worth another go: the rate limit, the service's own errors, a call
-      // that ran past its timeout, and the connection dropping under it
-      // (fetch says "fetch failed"). A 4xx is the text's problem, not the run's.
-      const status = (err as { status?: number }).status;
-      const name = (err as { name?: string }).name;
-      const transient =
-        status === 429 || (status !== undefined && status >= 500) ||
-        name === 'TimeoutError' || name === 'AbortError' ||
-        (status === undefined && /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(String((err as Error).message)));
-      if (transient && attempt < 5) {
-        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
-        attempt += 1;
-        continue;
-      }
-      throw err;
     }
+    let attempt = 0;
+    let silent = 0;
+    for (;;) {
+      let audio: Buffer;
+      try {
+        audio = await deps.speak(text, voice);
+      } catch (err) {
+        // Worth another go: the rate limit, the service's own errors, a call
+        // that ran past its timeout, and the connection dropping under it
+        // (fetch says "fetch failed"). A 4xx is the text's problem, not the run's.
+        const status = (err as { status?: number }).status;
+        const errName = (err as { name?: string }).name;
+        const transient =
+          status === 429 || (status !== undefined && status >= 500) ||
+          errName === 'TimeoutError' || errName === 'AbortError' ||
+          (status === undefined && /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(String((err as Error).message)));
+        if (transient && attempt < 5) {
+          await deps.wait(1000 * 2 ** attempt);
+          attempt += 1;
+          continue;
+        }
+        throw err;
+      }
+      await writeFile(tmp, audio);
+      if ((await deps.peak(tmp)) <= SILENT_DB) {
+        // Silence is not what was asked for. Ask again; the synthesizer is
+        // not deterministic. Three silences in a row is a real failure: the
+        // caller gets the silent piece to weld or report, and it is never
+        // stored, so the next run asks again.
+        silent += 1;
+        if (silent >= 3) {
+          await rename(tmp, path);
+          return { path, fresh: true, silent: true };
+        }
+        continue;
+      }
+      await deps.put(key, audio);
+      await rename(tmp, path);
+      return { path, fresh: true };
+    }
+  } finally {
+    await rm(tmp, { force: true });
   }
 }
 
