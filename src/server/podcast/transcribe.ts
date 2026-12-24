@@ -66,10 +66,6 @@ function run(cmd: string, args: string[]): Promise<string> {
   });
 }
 
-export function isConfigured(): boolean {
-  return Boolean(credentials.openaiKey);
-}
-
 async function transcribeChunk(bytes: Buffer, offset: number): Promise<Piece[]> {
   const form = new FormData();
   form.append('file', new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' }), 'chunk.mp3');
