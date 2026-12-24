@@ -22,10 +22,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # Advisory, and last: a registry outage (a 503 in run 33832808152)
-      # must not keep the tests from running or fail the build.
-      - run: npm audit --audit-level=high
-        continue-on-error: true
+      # Last, so a registry outage (a 503 in run 33832808152) never keeps the
+      # tests from running. It fails the build: any advisory that is not in
+      # scripts/audit-exceptions.json, and any exception no longer needed.
+      - run: npm run audit:ci
 
   # The browser suite: the only coverage of guardBed (423) and of the
   # contenteditable regressions. Offline, against a throwaway database and

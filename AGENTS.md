@@ -81,6 +81,37 @@ on Chromium and WebKit.
 `WT_BUILDER_E2E_PORT` chooses an unused test port in a second worktree;
 the default is 4399. Never stop another checkout's server to run the suite.
 
+### Dependency audit
+
+CI's last step in the `test` job is `npm run audit:ci` (`scripts/audit.ts`),
+and it fails the build. Until 2026-12-24 it was `npm audit` under
+`continue-on-error`, which failed quietly on every run. Now:
+
+- Any advisory `npm audit` reports, at any severity, fails unless
+  `scripts/audit-exceptions.json` names it.
+- Fix first: bump the dependency, or pin the fixed version of a transitive
+  one in `overrides` in `package.json`. `npm audit fix --force` is not the
+  fix: on 2026-12-24 it offered to downgrade `@preact/preset-vite` to 2.9.4.
+- An exception is the last resort, when no fixed version exists or it breaks
+  the build. Each one is an object with `ghsa` (the GHSA id), `package`,
+  `reason` (why it is tolerated here) and `removeWhen` (the fixed version that
+  lets it go). Keep the list short. The list is empty today.
+- The step also fails on an exception that matches nothing any more (the fix
+  shipped: delete the line), on a malformed exception, and when the registry
+  gives no report in three tries (re-run the job).
+
+The three `overrides` are that kind of fix: `domutils` 4.1.2, `css-select`
+7.0.0 and `css-what` 8.1.0, the same pins Jamie's other repos carry. They
+reach the build only through `@preact/preset-vite` → `vite-prerender-plugin`
+→ `node-html-parser` 6 → `css-select` 5 (dev dependencies; the app does not
+prerender), and they close six domutils advisories (GHSA-42h4-gpjh-8xhf,
+high, fixed in 4.1.0) and three css-what ones (GHSA-4x64-245j-54h4, fixed in
+8.1.0). Remove them when `vite-prerender-plugin` depends on
+`node-html-parser` 9.0.20 or later, which asks for `css-select` ^7 itself:
+delete the block, `npm install`, and `npm run audit:ci` says whether it held.
+To try the script against a saved report:
+`npm run audit:ci -- --report fixtures/npm-audit-2026-12-24.json` (exits 1).
+
 The renderers are the part with a real specification. Change one and `npm test`
 says immediately whether the editions still match `fixtures/expected/`. If a
 change is *meant* to alter an edition, update the expected file in the same
