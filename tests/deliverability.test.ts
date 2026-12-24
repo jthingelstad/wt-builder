@@ -15,7 +15,7 @@ import {
   contentFindings, deliverabilityFindings, deliverabilitySummary, emailDomains, registrableDomain,
 } from '../src/shared/deliverability.ts';
 import {
-  acceptDomains, applyDomainCheck, checkDomain, checkDomains, keepFinding, readyLists, useDns, type Dns,
+  acceptDomains, applyDomainCheck, checkDomain, checkDomains, keepFinding, readyLists, useDns, why, type Dns,
 } from '../src/server/domain-check.ts';
 import { credentials } from '../src/server/config.ts';
 import { readiness } from '../src/server/issue.ts';
@@ -194,6 +194,39 @@ describe('the blocklist lookups', () => {
     const { lists, skipped } = await readyLists();
     expect(lists.map((l) => l.name)).toEqual(['URIBL']);
     expect(skipped[0]).toContain('Spamhaus refused the query');
+  });
+
+  it('never keeps a resolver message, which names the query and so the Spamhaus key', async () => {
+    credentials.spamhausKey = 's3cretk3y';
+    const zone = 's3cretk3y.dbl.dq.spamhaus.net';
+    // Node's own shape: the message carries the whole queried name.
+    const timeout = (name: string) => Object.assign(new Error(`queryA ETIMEOUT ${name}`), { code: 'ETIMEOUT', hostname: name });
+    const base = table({ ...URIBL_UP, [`dbltest.com.${zone}`]: ['127.0.1.2'] });
+
+    // The list's own test domain times out: the list is skipped, by code alone.
+    useDns({ ...base, async a(name, servers) { if (name.endsWith(zone)) throw timeout(name); return base.a(name, servers); } });
+    const down = await readyLists();
+    expect(down.skipped).toEqual(['Spamhaus DBL: lookup failed (ETIMEOUT)']);
+    const unasked = await checkDomain({ domain: 'example.org', hosts: ['example.org'] }, down.lists, down.skipped, NOW);
+    expect(JSON.stringify(unasked)).not.toContain('s3cretk3y');
+
+    // The list is up and one domain's lookup fails: the note on that domain.
+    useDns({ ...base, async a(name, servers) { if (name === `example.org.${zone}`) throw timeout(name); return base.a(name, servers); } });
+    const up = await readyLists();
+    expect(up.lists.map((l) => l.name)).toEqual(['Spamhaus DBL', 'URIBL']);
+    const r = await checkDomain({ domain: 'example.org', hosts: ['example.org'] }, up.lists, up.skipped, NOW);
+    expect(r).toMatchObject({ verdict: 'clean', asked: ['URIBL'], note: 'not asked — Spamhaus DBL: lookup failed (ETIMEOUT)' });
+    expect(JSON.stringify(r)).not.toContain('s3cretk3y');
+
+    // With every list failing, and through the whole run, still nothing of it.
+    useDns({ ...base, async a(name) { throw timeout(name); }, async ns(name) { throw timeout(name); } });
+    const results = await checkDomains([{ domain: 'example.org', hosts: ['example.org'] }], NOW);
+    expect(results['example.org']).toMatchObject({ verdict: 'unchecked', note: 'Spamhaus DBL: lookup failed (ETIMEOUT); URIBL: lookup failed (ETIMEOUT)' });
+    expect(JSON.stringify(results)).not.toContain('s3cretk3y');
+
+    // An error with no code, or a code that is not one, says nothing of its own.
+    expect(why(new Error(`boom ${zone}`))).toBe('lookup failed');
+    expect(why(Object.assign(new Error('x'), { code: `x.${zone}` }))).toBe('lookup failed');
   });
 
   it('applies results to the email\'s domains, keeps a send-anyway only while listed, and is open on its row until then', async () => {

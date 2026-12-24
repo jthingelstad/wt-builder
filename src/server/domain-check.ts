@@ -66,6 +66,22 @@ export function dnsHandedIn(): boolean {
   return dns !== systemDns;
 }
 
+/** A list saying it will not answer, in words written here: safe to keep and show. */
+class ListRefusal extends Error {}
+
+/**
+ * Why a list could not be asked, for the note saved on the issue. Only a
+ * refusal worded here, or a resolver's error code: never the resolver's own
+ * message. Node writes the queried name into it (`queryA ETIMEOUT
+ * <name>.<key>.dbl.dq.spamhaus.net`), and the note goes into the issue
+ * document, its revisions, the backup, the browser and the MCP.
+ */
+export function why(err: unknown): string {
+  if (err instanceof ListRefusal) return err.message;
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? `lookup failed (${code})` : 'lookup failed';
+}
+
 /** One list, ready to ask: its name and how to read a domain against it. */
 interface ReadyList {
   name: string;
@@ -97,7 +113,7 @@ function dblList(key: string): ReadyList {
       const answers = await dns.a(`${name}.${zone}`);
       if (!answers.length) return null;
       // 127.255.255.x is Spamhaus refusing the question, not an answer.
-      if (answers.some((a) => a.startsWith('127.255.255.'))) throw new Error(`Spamhaus refused the query (${answers.join(', ')})`);
+      if (answers.some((a) => a.startsWith('127.255.255.'))) throw new ListRefusal(`Spamhaus refused the query (${answers.join(', ')})`);
       return answers.map((a) => DBL_CODES[a] ?? `listed (${a})`).join(', ');
     },
   };
@@ -112,7 +128,7 @@ function uriblList(servers: string[]): ReadyList {
       const answers = await dns.a(`${name}.multi.uribl.com`, servers);
       if (!answers.length) return null;
       const bits = answers.reduce((acc, a) => acc | Number(a.split('.')[3] ?? 0), 0);
-      if (bits & 1) throw new Error('URIBL refused the query');
+      if (bits & 1) throw new ListRefusal('URIBL refused the query');
       const said = [bits & 2 && 'black', bits & 8 && 'red'].filter(Boolean);
       // Grey is bulk mail that is not spam (newsletters, retailers); it is not a listing.
       return said.length ? `${said.join(' and ')} list` : null;
@@ -138,20 +154,20 @@ export async function readyLists(): Promise<{ lists: ReadyList[]; skipped: strin
       if (said) lists.push(dbl);
       else skipped.push('Spamhaus DBL: its test domain came back unlisted');
     } catch (err) {
-      skipped.push(`Spamhaus DBL: ${(err as Error).message}`);
+      skipped.push(`Spamhaus DBL: ${why(err)}`);
     }
   }
 
   try {
     const names = await dns.ns('multi.uribl.com');
     const servers = (await Promise.all(names.map((n) => dns.a(n).catch(() => [] as string[])))).flat();
-    if (!servers.length) throw new Error('no nameserver addresses');
+    if (!servers.length) throw new ListRefusal('no nameserver addresses');
     const uribl = uriblList(servers);
     const said = await uribl.query('test.uribl.com');
     if (said) lists.push(uribl);
     else skipped.push('URIBL: its test domain came back unlisted');
   } catch (err) {
-    skipped.push(`URIBL: ${(err as Error).message}`);
+    skipped.push(`URIBL: ${why(err)}`);
   }
   return { lists, skipped };
 }
@@ -180,7 +196,7 @@ export async function checkDomain(
       }
       asked.push(list.name);
     } catch (err) {
-      failed.push(`${list.name}: ${(err as Error).message}`);
+      failed.push(`${list.name}: ${why(err)}`);
     }
   }
   if (found.length) return { verdict: 'listed', lists: found, asked, ...(failed.length ? { note: failed.join('; ') } : {}), checked_at };
