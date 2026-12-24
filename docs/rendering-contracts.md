@@ -59,7 +59,7 @@ the rest of the issue into a text box (review 2026-09-27 §3).
 
 Every link an edition prints out of the newsletter says which issue sent the
 reader, and nothing about the reader (Jamie, 2026-12-06): `ref=weekly-thing-N`,
-`utm_source=weekly-thing`, `utm_medium=web|email|podcast`,
+`utm_source=weekly-thing-N`, `utm_medium=web|email|podcast`,
 `utm_campaign=weekly-thing-N`, the same for everyone who got that edition. The
 tags go on at the very end (`finishEdition`, and the podcast's chapters), so
 items keep the URLs as written, and `links.json`, the link check, "Linked

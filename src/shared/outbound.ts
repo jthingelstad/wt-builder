@@ -5,10 +5,13 @@
  * `ref=weekly-thing-N`, and the same issue as UTM tags (Jamie, 2026-12-06:
  * "a ref tag to outbound links using an issue tag like weekly-thing-356 …
  * the UTM tags for the same. NEVER identifying the person, only referencing
- * the issue"). Tinylytics reads `ref`; most other analytics read UTM.
+ * the issue"). Most analytics read UTM, and Tinylytics reads `utm_source` ahead
+ * of `ref` when a link has both, so the source carries the issue as well:
+ * with plain `weekly-thing` there, its Source column said the same for every
+ * issue (issue #27; Jamie, 2026-12-24).
  *
  *   ref=weekly-thing-356
- *   utm_source=weekly-thing
+ *   utm_source=weekly-thing-356      (the issue too, since 2026-12-24)
  *   utm_medium=web | email | podcast   (which edition the click came from)
  *   utm_campaign=weekly-thing-356
  *
@@ -87,7 +90,7 @@ export function taggedUrl(url: string, issueNumber: number, medium: Medium): str
     return !OURS.test(decoded);
   });
   const tag = issueTag(issueNumber);
-  const ours = [`ref=${tag}`, 'utm_source=weekly-thing', `utm_medium=${medium}`, `utm_campaign=${tag}`];
+  const ours = [`ref=${tag}`, `utm_source=${tag}`, `utm_medium=${medium}`, `utm_campaign=${tag}`];
   // A bare origin ("https://example.com") gets its root slash, as a browser would send it.
   const path = /^https?:\/\/[^/]+$/i.test(base) ? `${base}/` : base;
   return `${path}?${[...kept, ...ours].join('&')}${fragment}`;
