@@ -41,7 +41,7 @@ import { acceptLinks, applyLinkCheck, checkLinks } from './link-check.ts';
 import { arrivalDeps, checking, noteArrival } from './arrival-check.ts';
 import { acceptDomains, applyDomainCheck, checkDomains, domainCheckChanged, keepFinding } from './domain-check.ts';
 import { deliverabilityFindings, deliverabilitySummary, emailDomains } from '../shared/deliverability.ts';
-import { findingsSummary, issueLinks, linkFindings, worthSuggesting } from '../shared/link-findings.ts';
+import { findingsSummary, issueLinks, linkFindings, unresolved, worthSuggesting } from '../shared/link-findings.ts';
 import { linkUrl } from '../shared/links.ts';
 import { asSpot, editAt, findProof, findUndo, type ProofEdit } from '../shared/proof.ts';
 import * as githubRepo from './integrations/github.ts';
@@ -2160,7 +2160,15 @@ function waitingGate(id: string, doc: IssueDoc, anchor: string, force: boolean):
 }
 
 async function linksGate(id: string, destination: Destination, force: boolean): Promise<void> {
-  const pending = linkFindings(requireIssue(id)).pending.map((l) => l.url);
+  // Never fetched, and any link called dead only because its host did not
+  // resolve: a resolver that dropped for a minute while the links arrived
+  // says that of every one of them, so they are asked once more before the
+  // leg refuses. A 404 or a 410 is the site's own word and is not asked again.
+  const before = linkFindings(requireIssue(id));
+  const pending = [
+    ...before.pending.map((l) => l.url),
+    ...before.unaccepted.filter((l) => unresolved(l.result)).map((l) => l.url),
+  ];
   if (pending.length) {
     const results = await checkLinks(pending);
     savedFresh(id, (d) => applyLinkCheck(d, results, new Date().toISOString()));

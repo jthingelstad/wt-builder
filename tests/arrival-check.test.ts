@@ -22,7 +22,7 @@ const config = await import('../src/server/config.ts');
 const pinboard = await import('../src/server/integrations/pinboard.ts');
 const { usePages } = await import('../src/server/link-check.ts');
 const { useDns } = await import('../src/server/domain-check.ts');
-const { ARRIVAL, arrivalSettled, clearArrivalCache } = await import('../src/server/arrival-check.ts');
+const { ARRIVAL, arrivalSettled, clearArrivalCache, owed } = await import('../src/server/arrival-check.ts');
 const { openChecks, rowHints } = await import('../src/shared/hints.ts');
 
 let base = '';
@@ -212,6 +212,27 @@ describe('the check as a link arrives', () => {
     const mail = (rowHints(after.body.issue).get('link-one') ?? []).filter((h) => h.kind === 'mail');
     expect(mail[0]?.text).toContain('spammy.example');
     expect(open(after.body)).toEqual(['link-one']);
+  });
+
+  it('owes another look at a host that did not resolve, after a while, and never at a 404 or a kept link', async () => {
+    const id = await draft(990210);
+    const at = Date.parse('2027-06-01T12:00:00Z');
+    const GONE = 'https://gone.example/x';
+    const doc = store.getIssue(id)!.doc;
+    doc.items['link-one']!.commentary = `See [a](${DEAD}) and [b](${GONE}).`;
+    const checked_at = new Date(at).toISOString();
+    doc.link_check = {
+      at: checked_at,
+      results: {
+        'https://example.org/fine': { verdict: 'ok', status: 200, checked_at },
+        [DEAD]: { verdict: 'dead', status: 404, checked_at },
+        [GONE]: { verdict: 'dead', note: 'no such host', checked_at },
+      },
+    };
+    expect(owed(doc, at + 60_000).urls).toEqual([]);
+    expect(owed(doc, at + ARRIVAL.recheckMs + 1).urls).toEqual([GONE]);
+    doc.link_check.accepted = [GONE];
+    expect(owed(doc, at + ARRIVAL.recheckMs + 1).urls).toEqual([]);
   });
 
   it('off (offline, nothing handed in): a save fetches nothing and says no check is coming', async () => {
