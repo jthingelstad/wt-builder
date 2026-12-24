@@ -1516,7 +1516,8 @@ const routes: Route[] = [
    * before that was deleted, and the item said synced (2026-12-24).
    */
   [/^\/api\/issues\/([^/]+)\/items\/([^/]+)\/move-bookmark$/, 'POST', async (_ctx, [id, itemId]) => inWriteQueue(id!, itemId!, async () => {
-    const item = requireIssue(id!).items[itemId!];
+    // The issue can have been put to bed while the move waited its turn.
+    const item = awake(requireIssue(id!)).items[itemId!];
     if (!item) throw new HttpError(404, `no item ${itemId}`);
     if (item.source !== 'Pinboard' || !item.source_url) {
       throw new HttpError(400, `${issues.itemName(item)} is not a Pinboard bookmark`);
