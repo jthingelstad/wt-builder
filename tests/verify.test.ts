@@ -13,7 +13,7 @@ import { emailSubject, subjectFor } from '../src/server/publish.ts';
 import * as buttondown from '../src/server/integrations/buttondown.ts';
 import * as githubRepo from '../src/server/integrations/github.ts';
 import * as librarian from '../src/server/integrations/librarian.ts';
-import { takeDir, verifierFor, verifyArchive, verifyButtondown, verifyWebsite } from '../src/server/verify.ts';
+import { inTurn, takeDir, verifierFor, verifyArchive, verifyButtondown, verifyWebsite } from '../src/server/verify.ts';
 
 // Buttondown answers from here; nothing in this file reaches its API.
 vi.mock('../src/server/integrations/buttondown.ts', async (importOriginal) => ({
@@ -61,6 +61,23 @@ describe('the listening check hears the take that was sent', () => {
     const second = takeDir(356, 'weekly-thing-356-8f329edc');
     expect(first).not.toBe(second);
     expect(second.endsWith('/tmp/verify/wt356/weekly-thing-356-8f329edc')).toBe(true);
+  });
+
+  // An unchanged re-send keeps its take's name, and assess.py writes its clips
+  // under fixed names: two listens at once would cut each other's audio.
+  it('hears one take once at a time, and a failed listen does not stop the next', async () => {
+    const log: string[] = [];
+    const listen = (name: string, fails = false) => inTurn('/one/take', async () => {
+      log.push(`${name} starts`);
+      await new Promise((r) => setTimeout(r, 5));
+      log.push(`${name} ends`);
+      if (fails) throw new Error(name);
+    });
+    const first = listen('first', true);
+    const second = listen('second');
+    await expect(first).rejects.toThrow('first');
+    await second;
+    expect(log).toEqual(['first starts', 'first ends', 'second starts', 'second ends']);
   });
 });
 
