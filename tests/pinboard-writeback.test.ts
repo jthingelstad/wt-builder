@@ -160,6 +160,18 @@ describe('when the write fails, the edit is kept', () => {
     expect(item.commentary).toBe('Edited here.');
   });
 
+  it('an answer that does not say "done" is not a write: failed, never synced', async () => {
+    for (const answer of [{}, { result_code: '' }, { posts: [] }, null]) {
+      vi.stubGlobal('fetch', async (input: string | URL) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/posts/get')) return Response.json({ posts: [bookmark] });
+        return Response.json(answer);
+      });
+      const result = await writeBack(link());
+      expect(result, JSON.stringify(answer)).toEqual({ sync_state: 'failed', error: 'Pinboard did not say the bookmark was saved' });
+    }
+  });
+
   it('Pinboard errors on the add: failed, with the status', async () => {
     vi.stubGlobal('fetch', async (input: string | URL) => {
       const url = new URL(String(input));
