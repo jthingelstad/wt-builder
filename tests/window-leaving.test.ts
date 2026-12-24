@@ -56,7 +56,7 @@ describe('what the window no longer admits', () => {
 describe('the scan an open runs', () => {
   const nothingNew = (doc: IssueDoc) => ({
     window: issueWindow(doc.issue.publication_date, doc.issue.window_days), links: [], posts: [],
-    bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(),
+    bookmarks: new Map(), microblog: null, captureTimes: new Map(), seen: new Map(), unread: [],
   });
 
   it('keeps what the window left; a Re-scan Jamie presses takes it out', () => {

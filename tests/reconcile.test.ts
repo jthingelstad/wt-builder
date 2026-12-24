@@ -207,6 +207,12 @@ describe('sourceMoved — the write-back’s compare-and-set', () => {
     expect(sourceMoved(item, remote({ tags: ['tools', 'ai'] }))).toBe(true);
   });
 
+  it('a remote already holding this item\'s words has not moved: an earlier write landed', () => {
+    const item = pinboardItem({ commentary: 'Edited here.' });
+    expect(sourceMoved(item, remote({ commentary: 'Edited here.' }))).toBe(false);
+    expect(sourceMoved(item, remote({ commentary: 'Edited here.', title: 'Retitled there' }))).toBe(true);
+  });
+
   it('never moves for sources the mirror does not own', () => {
     const item = pinboardItem({ source: 'direct' });
     expect(sourceMoved(item, remote({ commentary: 'anything' }))).toBe(false);

@@ -363,6 +363,52 @@ describe('POST /items/:id/move-bookmark', () => {
     expect(store.getIssue(id)!.doc.items['link-one']!.source_url).toBe(SHORT);
   });
 
+  it('an edit made while the bookmark moves is written to the new one', async () => {
+    const id = await draft(990199);
+    await post(`/api/issues/${id}/links/check`);
+    await post(`/api/issues/${id}/items/link-one/link`, { action: 'use' });
+    const answer = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let reached!: () => void;
+    const deleting = new Promise<void>((r) => { reached = r; });
+    let words = 'Worth it.';
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.hostname !== 'api.pinboard.in') return realFetch(input, init);
+      if (url.pathname.endsWith('/posts/delete')) { reached(); await held; }
+      if (url.pathname.endsWith('/posts/add')) words = url.searchParams.get('extended') ?? '';
+      if (url.pathname.endsWith('/posts/get') && atNew && url.searchParams.get('url') === FULL) {
+        calls.push({ path: '/posts/get', params: url.searchParams });
+        return Response.json({ posts: [{
+          href: FULL, hash: 'hash-new', time: '2027-06-01T14:00:00Z', description: 'A story',
+          extended: words, tags: 'notable', toread: 'no', shared: 'no',
+        }] });
+      }
+      return answer(input, init);
+    });
+    // The item as the bookmark has it, so the queued write finds nothing moved.
+    const doc = store.getIssue(id)!.doc;
+    doc.items['link-one']!.commentary = 'Worth it.';
+    doc.items['link-one']!.source_snapshot = { title: 'A story', commentary: 'Worth it.', tags: ['notable'] };
+    store.saveIssue(doc);
+
+    const moving = post(`/api/issues/${id}/items/link-one/move-bookmark`);
+    await deleting;
+    const edit = realFetch(`${base}/api/issues/${id}/items/link-one`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commentary: 'Edited meanwhile.' }),
+    });
+    await vi.waitFor(() => expect(store.getIssue(id)!.doc.items['link-one']!.sync_state).toBe('syncing'));
+    expect(calls.filter((c) => c.path === '/posts/add')).toHaveLength(1);
+    release();
+    expect((await moving).status).toBe(200);
+    expect((await edit).status).toBe(200);
+    const adds = calls.filter((c) => c.path === '/posts/add');
+    expect(adds.at(-1)!.params.get('url')).toBe(FULL);
+    expect(adds.at(-1)!.params.get('extended')).toBe('Edited meanwhile.');
+    expect(store.getIssue(id)!.doc.items['link-one']).toMatchObject({ source_url: FULL, sync_state: 'synced', commentary: 'Edited meanwhile.' });
+  });
+
   it('says so when the old bookmark could not be deleted', async () => {
     const id = await draft(990109);
     await post(`/api/issues/${id}/links/check`);

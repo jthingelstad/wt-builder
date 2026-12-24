@@ -335,7 +335,12 @@ export function Editor({ doc, readiness, busy, error, run, onIndex, onSend, onSh
       // RichEditable), and the wait held a scan invisibly — on a checkbox,
       // or for ever when WebKit removed the field without a blur (Batch 5
       // review, N4).
-      .then((resp) => void run(() => Promise.resolve(resp)))
+      .then((resp) => {
+        void run(() => Promise.resolve(resp));
+        const { unread } = resp.report;
+        // Otherwise it looks like a week with nothing new in it.
+        if (unread.length) onError(`The scan could not read ${unread.join(' or ')}, so what is new there is not here yet. Re-scan to try again.`);
+      })
       .catch((err) => onError((err as Error).message))
       .finally(() => setSweeping(false));
   };
