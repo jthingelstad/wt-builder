@@ -87,6 +87,21 @@ describe('the verdict', () => {
     expect(verdict.unexcepted).toHaveLength(6);
   });
 
+  it('one GHSA in two packages is two findings: excepting the first leaves the second', () => {
+    const via = (name: string) => ({ name, title: 'Shared flaw', url: 'https://github.com/advisories/GHSA-42h4-gpjh-8xhf', severity: 'high' });
+    const both = { vulnerabilities: { domutils: { via: [via('domutils')] }, domhandler: { via: [via('domhandler')] } } };
+    expect(advisories(both).found.map((a) => a.package).sort()).toEqual(['domhandler', 'domutils']);
+    const verdict = judge(both, [except('GHSA-42h4-gpjh-8xhf', 'domutils')]);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.unexcepted.map((a) => a.package)).toEqual(['domhandler']);
+    const each = [except('GHSA-42h4-gpjh-8xhf', 'domutils'), except('GHSA-42h4-gpjh-8xhf', 'domhandler')];
+    expect(listProblems(each)).toEqual([]);
+    expect(judge(both, each).ok).toBe(true);
+    // With one of the two fixed, its exception is stale on its own.
+    const one = { vulnerabilities: { domutils: { via: [via('domutils')] } } };
+    expect(judge(one, each).stale.map((e) => e.package)).toEqual(['domhandler']);
+  });
+
   it('fails an exception nothing matches any more: the fix shipped, delete it', () => {
     const verdict = judge(clean, [except('GHSA-42h4-gpjh-8xhf', 'domutils')]);
     expect(verdict.ok).toBe(false);

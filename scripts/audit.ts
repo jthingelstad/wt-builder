@@ -50,7 +50,7 @@ export interface Verdict {
 const GHSA = /GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}/i;
 const FIELDS = ['ghsa', 'package', 'reason', 'removeWhen'] as const;
 
-/** Every advisory in an `npm audit --json` report, once each. */
+/** Every advisory in an `npm audit --json` report, once for each package that has it. */
 export function advisories(report: unknown): { found: Advisory[]; problems: string[] } {
   const found = new Map<string, Advisory>();
   const problems: string[] = [];
@@ -68,10 +68,9 @@ export function advisories(report: unknown): { found: Advisory[]; problems: stri
         problems.push(`${v.name ?? name}: an advisory with no GHSA id (${v.url ?? v.title ?? 'no url'}); it cannot be excepted, fix it`);
         continue;
       }
-      const id = canonical(ghsa);
-      if (!found.has(id)) {
-        found.set(id, { ghsa: id, package: v.name ?? name, severity: v.severity ?? 'unknown', title: v.title ?? '' });
-      }
+      // One GHSA can sit in two packages: each is its own finding.
+      const advisory = { ghsa: canonical(ghsa), package: v.name ?? name, severity: v.severity ?? 'unknown', title: v.title ?? '' };
+      if (!found.has(pair(advisory))) found.set(pair(advisory), advisory);
     }
   }
   return { found: [...found.values()], problems };
@@ -80,6 +79,11 @@ export function advisories(report: unknown): { found: Advisory[]; problems: stri
 /** GHSA ids compare in one spelling: `GHSA-` and lower-case groups. */
 function canonical(ghsa: string): string {
   return `GHSA${ghsa.slice(4).toLowerCase()}`;
+}
+
+/** An advisory and an exception meet on both: the GHSA id and the package. */
+function pair(entry: { ghsa: string; package: string }): string {
+  return `${canonical(entry.ghsa)} ${entry.package}`;
 }
 
 /** What is wrong with the exception list itself. */
@@ -97,8 +101,8 @@ export function listProblems(list: unknown): string[] {
     }
     if (typeof e.ghsa === 'string' && e.ghsa) {
       if (!new RegExp(`^${GHSA.source}$`, 'i').test(e.ghsa)) problems.push(`${label}: not a GHSA id`);
-      const id = canonical(e.ghsa);
-      if (seen.has(id)) problems.push(`${label}: listed twice`);
+      const id = pair({ ghsa: e.ghsa, package: typeof e.package === 'string' ? e.package : '' });
+      if (seen.has(id)) problems.push(`${label}: listed twice for ${e.package}`);
       seen.add(id);
     }
   });
@@ -109,22 +113,22 @@ export function listProblems(list: unknown): string[] {
 export function judge(report: unknown, list: unknown): Verdict {
   const problems = listProblems(list);
   const exceptions = (Array.isArray(list) ? list : []).filter(
-    (e): e is Exception => !!e && typeof (e as Exception).ghsa === 'string',
+    (e): e is Exception => !!e && typeof (e as Exception).ghsa === 'string' && typeof (e as Exception).package === 'string',
   );
   const { found, problems: reportProblems } = advisories(report);
   problems.push(...reportProblems);
 
-  const byId = new Map(exceptions.map((e) => [canonical(e.ghsa), e] as const));
+  const byPair = new Map(exceptions.map((e) => [pair(e), e] as const));
   const unexcepted: Advisory[] = [];
   const excepted: Verdict['excepted'] = [];
   for (const advisory of found) {
-    const exception = byId.get(advisory.ghsa);
     // An exception is for one package: the same id under another name is news.
-    if (exception && exception.package === advisory.package) excepted.push({ ...advisory, exception });
+    const exception = byPair.get(pair(advisory));
+    if (exception) excepted.push({ ...advisory, exception });
     else unexcepted.push(advisory);
   }
-  const matched = new Set(excepted.map((a) => a.ghsa));
-  const stale = exceptions.filter((e) => !matched.has(canonical(e.ghsa)));
+  const matched = new Set(excepted.map(pair));
+  const stale = exceptions.filter((e) => !matched.has(pair(e)));
   return { ok: !unexcepted.length && !stale.length && !problems.length, unexcepted, excepted, stale, problems };
 }
 
