@@ -11,9 +11,11 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { pieceKey, speakCached, SILENT_DB, TTS_STORE_PREFIX, type PieceDeps } from '../src/server/integrations/audio.ts';
+import {
+  pieceKey, speak, speakCached, speakParts, SILENT_DB, SPEAK_LIMIT, THINGY_VOICE, TTS_STORE_PREFIX, VOICE_ID, VOICES, type PieceDeps,
+} from '../src/server/integrations/audio.ts';
 
-const VOICE = 'echo';
+const VOICE = 'Matthew';
 const TEXT = 'Hello there.';
 const NAME = `${pieceKey(TEXT, VOICE)}.mp3`;
 const KEY = `${TTS_STORE_PREFIX}/${NAME}`;
@@ -133,5 +135,73 @@ describe('speakCached', () => {
     await expect(speakCached(TEXT, VOICE, dir, refused.d)).rejects.toThrow('bad input');
     expect(refused.calls.waits).toBe(0);
     expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+/** A Polly stand-in: records each request, answers with its text as the audio. */
+function polly(fail?: () => Error | undefined) {
+  const asked: Record<string, unknown>[] = [];
+  const client = {
+    send: async (command: { input: Record<string, unknown> }) => {
+      const err = fail?.();
+      if (err) throw err;
+      asked.push(command.input);
+      return { AudioStream: { transformToByteArray: async () => Buffer.from(String(command.input.Text)) } };
+    },
+  } as unknown as Parameters<typeof speak>[2];
+  return { client, asked };
+}
+
+const awsError = (name: string, httpStatusCode?: number, more: object = {}) =>
+  Object.assign(new Error(`${name} said`), { name, $metadata: { httpStatusCode } }, more);
+
+describe('speak', () => {
+  it('reads Jamie as Matthew and Thingy as Nate, and records both', () => {
+    expect(VOICES).toEqual({ jamie: 'Matthew', thingy: 'Nate' });
+    expect(VOICE_ID).toBe('polly-generative:Matthew+Nate');
+  });
+
+  it('asks Polly for plain text in the voice, at the rate pieces are assembled at', async () => {
+    const { client, asked } = polly();
+    expect((await speak('AT&T <3', { voice: THINGY_VOICE }, client)).toString()).toBe('AT&T <3');
+    expect(asked).toEqual([
+      { Text: 'AT&T <3', VoiceId: 'Nate', Engine: 'generative', OutputFormat: 'mp3', SampleRate: '24000' },
+    ]);
+  });
+
+  it('says a text over the limit in several calls, broken after a sentence, losing no word', async () => {
+    const text = 'A sentence of some length, said once. '.repeat(120).trim();
+    const { client, asked } = polly();
+    await speak(text, {}, client);
+    const said = asked.map((a) => String(a.Text));
+    expect(said.length).toBe(2);
+    expect(said.every((t) => t.length <= SPEAK_LIMIT && t.endsWith('.'))).toBe(true);
+    expect(said.join(' ')).toBe(text);
+  });
+
+  it('breaks at a space without a sentence, and anywhere without a space', () => {
+    expect(speakParts('one two three', 8)).toEqual(['one two', 'three']);
+    expect(speakParts('abcdefgh', 3)).toEqual(['abc', 'def', 'gh']);
+    expect(speakParts('Short.')).toEqual(['Short.']);
+  });
+
+  it.each([
+    ['a rate limit, which Polly answers with a 400', awsError('ThrottlingException', 400)],
+    ['a service failure', awsError('ServiceFailureException', 500)],
+    ['a timeout', awsError('AbortError')],
+    ['a dropped connection', awsError('Error', undefined, { code: 'ECONNRESET' })],
+  ])('is asked again after %s', async (_what, err) => {
+    let n = 0;
+    const { client } = polly(() => (n++ === 0 ? err : undefined));
+    const { d, calls } = deps({ speak: (text, voice) => speak(text, { voice }, client) });
+    expect((await speakCached(TEXT, VOICE, dir, d)).fresh).toBe(true);
+    expect(calls.waits).toBe(1);
+  });
+
+  it('is not asked again when AWS refuses, and says why', async () => {
+    const { client } = polly(() => awsError('AccessDeniedException', 403));
+    const { d, calls } = deps({ speak: (text, voice) => speak(text, { voice }, client) });
+    await expect(speakCached(TEXT, VOICE, dir, d)).rejects.toThrow('Polly speech failed: AccessDeniedException');
+    expect(calls.waits).toBe(0);
   });
 });

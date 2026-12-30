@@ -112,7 +112,7 @@ rendering bug.
   its library pulls the issue from `weekly.thingelstad.com` and builds the
   corpus the Librarian API answers from. Sent for every issue since WT350
   (as a commit of the issue's text until 2026-10-22).
-- **Podcast** — OpenAI TTS, mastered and uploaded to `files.thingelstad.com`.
+- **Podcast** — Amazon Polly speech, mastered and uploaded to `files.thingelstad.com`.
   Sent for every issue since WT350.
 - **Images** — remote images and dropped photos are resized and rehosted to the
   CDN before sending.

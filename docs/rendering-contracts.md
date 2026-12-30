@@ -244,16 +244,16 @@ himself the same way everywhere and differently per channel (2026-09-20):
   HTML inside so no mail-side Markdown parser has to look inside a div. The
   Liquid membership branch sits inside the frame.
 - **Audio** — a different voice. Jamie hands over in his voice, Thingy
-  introduces himself in his own (`nova`, same `tts-1-hd` model as Jamie's
-  `echo`), then speaks; Jamie takes the next section back. The lines are the
+  introduces himself in his own (Polly's `Nate`, beside Jamie's
+  `Matthew`), then speaks; Jamie takes the next section back. The lines are the
   persona's "How he sounds" word for word (`src/shared/render/audio.ts`):
 
 ```text
-Next, a word about membership, from Thingy.          ← echo
-Hello, this is Thingy. <the membership words>        ← nova
+Next, a word about membership, from Thingy.          ← Matthew
+Hello, this is Thingy. <the membership words>        ← Nate
 …
-Before we go, Echoes from the archive, from Thingy.  ← echo
-<the echoes words>                                   ← nova
+Before we go, Echoes from the archive, from Thingy.  ← Matthew
+<the echoes words>                                   ← Nate
 ```
 
 Thingy says hello once an episode, before the first words he speaks; a
@@ -372,8 +372,8 @@ before WT Builder sends a `.vtt` carrying `&lt;` or `&amp;`, or the panel
 shows the escapes. `assess.py` still reads a `‹` from a 2026-09-28 file
 back as `<`.
 
-The audio artifact is synthesized with OpenAI TTS (`tts-1-hd`, echo for Jamie,
-nova for Thingy, the two gain-matched before mastering), mastered with a
+The audio artifact is synthesized with Amazon Polly (generative, Matthew for
+Jamie, Nate for Thingy, the two gain-matched before mastering), mastered with a
 two-pass ffmpeg loudnorm, and tagged with cover art before upload under a
 content-addressed name — the CDN serves it immutable, so a regenerated issue is
 a new object and the page and feed move to it when the website leg re-sends. It

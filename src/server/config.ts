@@ -99,7 +99,7 @@ export interface Credentials {
    * back to `githubToken` when that one PAT covers both repositories.
    */
   anotherGithubToken?: string;
-  /** Text-to-speech for the audio edition, and an episode's transcript. */
+  /** An episode's transcript (podcast/transcribe.ts). Speech is Polly, on the AWS identity. */
   openaiKey?: string;
   /** Spamhaus Data Query Service: the DBL lookups in the blocklist check. */
   spamhausKey?: string;

@@ -1,8 +1,8 @@
 /**
  * The audio edition, assembled.
  *
- * Text-to-speech through OpenAI, `tts-1-hd`, in the `echo` voice for Jamie
- * and `nova` for Thingy. The script comes from the audio renderer, so every
+ * Text-to-speech through Amazon Polly's generative engine, in the `Matthew`
+ * voice for Jamie and `Nate` for Thingy. The script comes from the audio renderer, so every
  * word spoken is a word the renderer chose.
  *
  * Each script block is synthesized on its own and the programme is assembled
@@ -28,38 +28,34 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import NodeID3 from 'node-id3';
 
 import type { IssueDoc } from '../../shared/types.ts';
 import type { Boundary, Chapter, ScriptBlock, Speaker } from '../../shared/render/audio.ts';
 import { pronounce } from '../../shared/render/speech.ts';
-import { config, credentials } from '../config.ts';
+import { config } from '../config.ts';
 import { CDN_HOST } from './images.ts';
 import { buildCover, coverSource, squareArt } from './cover.ts';
 import { subjectFor } from '../publish.ts';
 import { log } from '../log.ts';
 
-export const TTS_MODEL = 'tts-1-hd';
-export const TTS_VOICE = 'echo';
+/** Polly's engine. Its name is in every piece's cache key and in `VOICE_ID`. */
+export const TTS_ENGINE: Engine = 'generative';
 /**
- * Thingy's voice — chosen by ear against echo on 2026-09-20 (nova, on the
- * same model; gpt-4o-mini-tts lost on sound). A different voice is the
- * audio edition's different font. Thingy is he/him since 2026-11-03, and
- * nova may read as a woman's voice, so Jamie agreed to audition others
- * (one Echoes and one Membership passage in each candidate); nova stays
- * until he picks one by ear. Never echo: that is Jamie's.
+ * Both voices were picked by ear on 2026-12-30, from 23 samples of WT357:
+ * "Matthew for my narration and Nate for Thingy". They replaced OpenAI's
+ * `tts-1-hd` echo and nova, which every edition before WT358 was read in and
+ * which OpenAI shuts down on 2027-01-06 (docs/decisions.md). Nate exists on
+ * the generative engine only.
  */
-export const THINGY_VOICE = 'nova';
-export const VOICES: Record<Speaker, string> = { jamie: TTS_VOICE, thingy: THINGY_VOICE };
-/**
- * Delivery pace, as the speech endpoint's `speed`. tts-1-hd reads at about
- * 200 words a minute at 1.0 — quick for a listen. To be settled by ear with
- * `npm run voice:samples`; nothing below depends on the value.
- */
-export const TTS_SPEED = 1.0;
-/** The voice string recorded on the issue, matching Studio's manifest format. */
-export const VOICE_ID = `openai-${TTS_MODEL}:${TTS_VOICE}+${THINGY_VOICE}`;
+export const TTS_VOICE: VoiceId = 'Matthew';
+/** Thingy's voice: the audio edition's different font. Never Jamie's. */
+export const THINGY_VOICE: VoiceId = 'Nate';
+export const VOICES: Record<Speaker, VoiceId> = { jamie: TTS_VOICE, thingy: THINGY_VOICE };
+/** The voice string recorded on the issue. Editions before WT358 say `openai-tts-1-hd:echo+nova`. */
+export const VOICE_ID = `polly-${TTS_ENGINE}:${TTS_VOICE}+${THINGY_VOICE}`;
 
 /**
  * Silence between blocks, in seconds, by the boundary the renderer put there.
@@ -159,50 +155,83 @@ export function id3Tags(episode: Episode): Record<string, string> {
   };
 }
 
-function requireKey(): string {
-  const key = credentials.openaiKey;
-  if (!key) throw new Error('OPENAI_API_KEY is not configured');
-  return key;
+/** What one Polly call may be asked to say, in billed characters. */
+export const SPEAK_LIMIT = 3000;
+
+/**
+ * The text in parts one call can say, broken after a sentence where there is
+ * one and at a space where there is not. A block is a paragraph and almost
+ * never this long; the longest in the archive is 3,299 characters (WT13).
+ */
+export function speakParts(text: string, limit = SPEAK_LIMIT): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > limit) {
+    const head = rest.slice(0, limit);
+    const sentence = Math.max(...[...head.matchAll(/[.!?]["'”’)]*(?=\s)/g)].map((m) => m.index + m[0].length), 0);
+    const cut = sentence || head.lastIndexOf(' ');
+    const at = cut > 0 ? cut : limit;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
 }
+
+let pollyClient: PollyClient | undefined;
+const polly = () => (pollyClient ??= new PollyClient({ region: config.awsRegion }));
 
 export interface SpeakOptions {
   voice?: string;
-  model?: string;
-  speed?: number;
-  /** Delivery direction; honoured by the gpt-4o-mini-tts family, ignored by tts-1. */
-  instructions?: string;
+  engine?: Engine;
 }
 
-export async function speak(text: string, opts: SpeakOptions | string = {}): Promise<Buffer> {
-  const o = typeof opts === 'string' ? { voice: opts } : opts;
-  const res = await fetch('https://api.openai.com/v1/audio/speech', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${requireKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: o.model ?? TTS_MODEL,
-      voice: o.voice ?? TTS_VOICE,
-      input: text,
-      response_format: 'mp3',
-      ...(o.speed !== undefined && o.speed !== 1 ? { speed: o.speed } : {}),
-      ...(o.instructions ? { instructions: o.instructions } : {}),
-    }),
-    signal: AbortSignal.timeout(180_000),
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    const err = new Error(`OpenAI speech failed: ${res.status} ${res.statusText} ${detail.slice(0, 300)}`);
-    (err as Error & { status?: number }).status = res.status;
-    throw err;
+/**
+ * Say the text, as mp3. Signed with the AWS identity in .env, as the CDN
+ * writes are; it needs `polly:SynthesizeSpeech`. A long text is several calls
+ * whose mp3 streams are joined end to end, which is a valid mp3 stream.
+ */
+export async function speak(
+  text: string, opts: SpeakOptions = {}, client: Pick<PollyClient, 'send'> = polly(),
+): Promise<Buffer> {
+  const audio: Buffer[] = [];
+  for (const part of speakParts(text)) {
+    try {
+      const res = await client.send(
+        new SynthesizeSpeechCommand({
+          Text: part,
+          VoiceId: (opts.voice ?? TTS_VOICE) as VoiceId,
+          Engine: opts.engine ?? TTS_ENGINE,
+          OutputFormat: 'mp3',
+          SampleRate: String(PIECE_RATE),
+        }),
+        { abortSignal: AbortSignal.timeout(180_000) },
+      );
+      audio.push(Buffer.from(await res.AudioStream!.transformToByteArray()));
+    } catch (err) {
+      throw speechError(err);
+    }
   }
-  return Buffer.from(await res.arrayBuffer());
+  return Buffer.concat(audio);
+}
+
+/**
+ * Polly's failure with the `status` `speakCached` decides a retry by. Polly
+ * answers a rate limit with a 400 named ThrottlingException, so the name is
+ * read before the number. The error's own name stays: a timeout is known by it.
+ */
+function speechError(err: unknown): Error {
+  const e = err as Error & { code?: string; $metadata?: { httpStatusCode?: number } };
+  const status = /Throttl|TooManyRequests/.test(e.name) ? 429 : e.$metadata?.httpStatusCode;
+  const said = [e.message, e.code].filter(Boolean).join(' ');
+  const out = new Error(`Polly speech failed: ${e.name}: ${said.slice(0, 300)}`, { cause: err });
+  out.name = e.name;
+  return Object.assign(out, { status });
 }
 
 /** The cache key: what is said, by whom, how. Anything else about the run is not the piece. */
-export function pieceKey(text: string, voice: string, model = TTS_MODEL, speed = TTS_SPEED): string {
-  return createHash('sha256').update(`${model}|${voice}|${speed}|${text}`).digest('hex').slice(0, 32);
+export function pieceKey(text: string, voice: string, engine: string = TTS_ENGINE): string {
+  return createHash('sha256').update(`polly-${engine}|${voice}|${text}`).digest('hex').slice(0, 32);
 }
 
 /**
@@ -257,7 +286,7 @@ export interface PieceDeps {
 }
 
 const PIECE_DEPS: PieceDeps = {
-  speak: (text, voice) => speak(text, { voice, speed: TTS_SPEED }),
+  speak: (text, voice) => speak(text, { voice }),
   peak: (path) => peakDb(path),
   stored: storedPiece,
   put: storePiece,
@@ -306,13 +335,13 @@ export async function speakCached(
       } catch (err) {
         // Worth another go: the rate limit, the service's own errors, a call
         // that ran past its timeout, and the connection dropping under it
-        // (fetch says "fetch failed"). A 4xx is the text's problem, not the run's.
+        // (named in the message). A 4xx is the text's problem, not the run's.
         const status = (err as { status?: number }).status;
         const errName = (err as { name?: string }).name;
         const transient =
           status === 429 || (status !== undefined && status >= 500) ||
           errName === 'TimeoutError' || errName === 'AbortError' ||
-          (status === undefined && /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN/.test(String((err as Error).message)));
+          (status === undefined && /fetch failed|socket hang up|ECONNRESET|ETIMEDOUT|EPIPE|EAI_AGAIN/.test(String((err as Error).message)));
         if (transient && attempt < 5) {
           await deps.wait(1000 * 2 ** attempt);
           attempt += 1;
@@ -394,7 +423,7 @@ export async function durationSeconds(path: string): Promise<number> {
 }
 
 /**
- * Below this peak a piece is silence. tts-1-hd sometimes returns a third of
+ * Below this peak a piece is silence. OpenAI's tts-1-hd sometimes returned a third of
  * a second of nothing for a one-word block ("Supabase." at -54 dB, WT150,
  * 2026-09-22); speech peaks well above -20 dB.
  */
@@ -662,7 +691,8 @@ export async function renderAudio(
     let synthesized = spoken.filter((s) => s.fresh).length;
 
     // A terse block — a one-word subheading, "DuckDB." — comes back from
-    // tts-1-hd as silence more often than not, and stays silent on retry.
+    // some synthesizers as silence (OpenAI's tts-1-hd, more often than not),
+    // and stays silent on retry.
     // Every word is still said: the block is welded onto the one after it
     // and the two are spoken as one piece, on the first's boundary, under
     // the first's chapter. The transcript then says exactly what was heard.

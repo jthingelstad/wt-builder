@@ -200,14 +200,18 @@ DRAFT at an unguessable URL, with `no-store` so that deleting it revoked it.
   `audio_byte_size`, `audio_chapters_url`, `audio_transcript_url`, and the
   `audio_chapters` list into the issue record at publication so the website
   edition needs no second source.
-- **TTS is OpenAI** (`tts-1-hd`), one call per script block, assembled with
+- **TTS is Amazon Polly**, the generative engine (Matthew for Jamie, Nate for
+  Thingy; since 2026-12-30, OpenAI `tts-1-hd` before), one call per script
+  block, signed with the AWS identity in `.env`, which needs
+  `polly:SynthesizeSpeech`. One call says at most 3,000 characters; a longer
+  block is several calls joined. The pieces are assembled with
   placed silence, then mastered with a two-pass ffmpeg loudnorm to broadcast
   levels and tagged with ID3v2.3, chapters, and attached cover art. Studio's
   pipeline was not reused.
 - Files are named by content (`weekly-thing-<N>-<hash>.mp3`) because the CDN
   serves them immutable; the website leg must re-send after a regeneration.
 - Every spoken piece is stored on the CDN bucket under
-  `weekly-thing/tts/<key>.mp3`, its key naming model, voice, speed and text
+  `weekly-thing/tts/<key>.mp3`, its key naming engine, voice and text
   (`TTS_STORE_PREFIX`, `speakCached` in `src/server/integrations/audio.ts`).
   `WT_BUILDER_TTS_CACHE` places the local cache of that store (default
   `data/tts-cache/`). Deleting it costs downloads, not synthesis: a piece
