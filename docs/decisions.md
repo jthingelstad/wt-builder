@@ -393,6 +393,16 @@ its voice. The old pieces stay in the store, unread.
 There is no fallback to another service. A failed call is retried and then
 fails the podcast leg, as before; an edition never changes voice halfway.
 
+## A transcript's paragraphs come from the audio, not the model (2026-12-30)
+
+OpenAI shuts `whisper-1` down on 2027-02-26, and nothing after it returns
+timings, which is what paragraphs were cut on. On episode 1, whose published
+transcript is the measure, `whisper-1` differed in 4.3% of the words, Whisper
+large-v3-turbo running on Otto in 2.9%, and `gpt-transcribe` in 2.0%. The
+new model hears best, so the pauses are measured with ffmpeg instead. The
+1.25 s pause AT Builder chose, never tried for real, gave that episode two
+paragraphs; 0.8 s gives it 23, and Jamie's own version has 25.
+
 ## The cutoff is always midnight (settled 2026-08-28)
 
 Jamie: "The content cutoff is always midnight. It is typically Friday to

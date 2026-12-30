@@ -42,7 +42,7 @@ import { log } from '../log.ts';
 import { AudioClash, placeAudio } from './bucket.ts';
 import { durationSeconds, master, masteredPath, measuredSeconds, tagged } from './master.ts';
 import * as eps from './store.ts';
-import { transcribe } from './transcribe.ts';
+import { hintsFor, transcribe } from './transcribe.ts';
 import { RECHECK_MS, verifyEpisode } from './verify.ts';
 
 github.useToken(config.anotherRepo, () => credentials.anotherGithubToken, 'ANOTHER_GITHUB_PAT_TOKEN');
@@ -695,7 +695,7 @@ export const podcastRoutes: Route[] = [
     record(id!, { kind: 'audio', summary: 'Transcribing the mastered audio', anchor: 'transcript', data: { action: 'transcribe' } });
     try {
       const seconds = doc.audio?.duration_seconds ?? await durationSeconds(masteredPath(id!));
-      const text = await transcribe(masteredPath(id!), seconds);
+      const text = await transcribe(masteredPath(id!), seconds, hintsFor(doc));
       const ms = Date.now() - started;
       const paragraphs = text.split('\n\n').filter(Boolean).length;
       // Edited while the audio was being listened to (another tab, or a
