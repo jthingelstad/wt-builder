@@ -203,3 +203,23 @@ test('an episode with nothing to send is refused before anything is claimed', as
   expect(send.status()).toBe(422);
   expect(saved(id).sends?.another?.status ?? 'none').not.toBe('sending');
 });
+
+test('the transcript says what the checking passes did, and what to listen for', async ({ page }) => {
+  await page.goto('/another');
+  await page.getByRole('button', { name: 'Start AT2' }).click();
+  await expect(page).toHaveURL(/\/at2$/);
+  const doc = saved('at2');
+  doc.transcript = 'Dr. Carlis taught it.';
+  doc.transcript_check = {
+    at: '2026-12-30T12:00:00Z', rounds: 1, missed: ['The second listen (Whisper on Otto) could not run.'],
+    fixes: [{ was: 'Carlos', now: 'Carlis', why: 'WT45 names him.' }], doubts: [{ text: 'taught it', why: 'May be "thought it".' }],
+  };
+  episodes.saveEpisode(doc);
+  await page.reload();
+  const check = page.locator('.pc-heard');
+  await expect(check).toContainText('1 misheard put right, 1 in doubt');
+  await expect(check).toContainText('Listen for “taught it”.');
+  await expect(check).toContainText('could not run');
+  await check.getByText('What was put right').click();
+  await expect(check.getByText('WT45 names him.')).toBeVisible();
+});

@@ -17,7 +17,7 @@ import { useRef, useState } from 'preact/hooks';
 
 import { cardSeconds, inlineRuns, newId, parseBlocks, serializeBlocks } from '../../shared/podcast/cards.ts';
 import { fmt, plannedTotal, splitReport } from '../../shared/podcast/pace.ts';
-import { SEGMENT_ROLES, type Card as CardT, type EpisodeDoc, type Segment } from '../../shared/podcast/types.ts';
+import { SEGMENT_ROLES, type Card as CardT, type EpisodeDoc, type Segment, type TranscriptCheck } from '../../shared/podcast/types.ts';
 import { lastSent } from '../../shared/sends.ts';
 import { duration } from '../../shared/timing.ts';
 import { ApiError } from '../api.ts';
@@ -202,6 +202,7 @@ export function Episode({ view, error, run, onError, onIndex, onRecord, onReload
               placeholder={doc.audio ? 'Transcribe the mastered audio, or paste a transcript. Paragraphs on blank lines.' : 'Drop the recording first.'}
               onCommit={(t) => (t !== (doc.transcript ?? '') ? patch({ transcript: t }) : undefined)}
             />
+            {doc.transcript_check && doc.transcript?.trim() && !listening && <TranscriptChecked check={doc.transcript_check} />}
           </section>
         </main>
 
@@ -507,6 +508,29 @@ function Audio({ view, run, onError }: { view: EpisodeView; run: Props['run']; o
   );
 }
 
+/** What the checking passes did: anything still in doubt first, then each word they put right. */
+function TranscriptChecked({ check }: { check: TranscriptCheck }) {
+  const { fixes, doubts, missed, failed } = check;
+  return (
+    <div class="pc-heard">
+      <p class="pc-heard-head">
+        {failed ? 'Not checked: this is the first draft as it was heard. Transcribe again to check it.'
+          : `Checked: ${fixes.length || 'nothing'} misheard put right, ${doubts.length || 'nothing'} in doubt.`}
+      </p>
+      {missed.map((m) => <p class="pc-heard-missed" key={m}>{m}</p>)}
+      {doubts.length > 0 && (
+        <ul>{doubts.map((d, i) => <li key={i}><b>Listen for “{d.text}”.</b> {d.why}</li>)}</ul>
+      )}
+      {fixes.length > 0 && (
+        <details>
+          <summary>What was put right</summary>
+          <ul>{fixes.map((f, i) => <li key={i}>“{f.was}” is now <b>“{f.now}”</b>. {f.why}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function Transcribe({ view, run, busy, setBusy }: { view: EpisodeView; run: Props['run']; busy: boolean; setBusy: (b: boolean) => void }) {
   const doc = view.episode;
   if (!doc.audio) return null;
@@ -525,7 +549,7 @@ function Transcribe({ view, run, busy, setBusy }: { view: EpisodeView; run: Prop
         }
       }}
     >
-      {working ? <><Spinner size={11} /> Listening…</> : doc.transcript?.trim() ? 'Transcribe again' : 'Transcribe'}
+      {working ? <><Spinner size={11} /> Listening and checking…</> : doc.transcript?.trim() ? 'Transcribe again' : 'Transcribe'}
     </button>
   );
 }

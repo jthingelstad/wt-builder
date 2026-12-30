@@ -303,8 +303,8 @@ the other:
   repository can name its own token: `ANOTHER_GITHUB_PAT_TOKEN`), one deploy.
 - **Left behind on purpose:** AT Builder's wands, prospecting, hooks and
   chapter editing. The outline is Jamie's; nothing generates it. The only
-  model call is transcription of the mastered audio, which drafts text Jamie
-  then edits.
+  model calls are the transcription of the mastered audio and the check of
+  it, which draft text Jamie then edits.
 
 The send puts `uploads/YYYY/another-thing-N.mp3` into the another-site
 stack's audio bucket, reads it back, and then commits
@@ -402,6 +402,20 @@ large-v3-turbo running on Otto in 2.9%, and `gpt-transcribe` in 2.0%. The
 new model hears best, so the pauses are measured with ffmpeg instead. The
 1.25 s pause AT Builder chose, never tried for real, gave that episode two
 paragraphs; 0.8 s gives it 23, and Jamie's own version has 25.
+
+## The transcript is checked by models, and they only fix hearing (2026-12-30)
+
+Jamie: "I would like there to be multiple passes to make sure that any
+errors are caught agentically." Every engine tried heard John Carlis as
+Carlos, so listens agreeing proves nothing about a name; the archive, which
+has spelled it since WT45, does. This is the one place a model's change goes
+into text without Jamie picking it, and it is not an exception to
+"Generation offers": the words are already Jamie's, spoken, and a fix may
+only bring the text closer to them. A name the archive settles is fixed even
+when every listen agrees on the wrong one (Jamie, of a planted "University of
+Minneapolis": "It's the University of Minnesota"). It never tidies how Jamie
+talks, every fix is listed with its reason, and what the evidence cannot
+settle is left as heard and pointed out.
 
 ## The cutoff is always midnight (settled 2026-08-28)
 

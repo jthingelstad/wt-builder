@@ -74,9 +74,9 @@ vi.mock('../src/server/podcast/master.ts', async (importOriginal) => ({
   measuredSeconds,
 }));
 
-vi.mock('../src/server/podcast/transcribe.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/server/podcast/transcribe.ts')>()),
-  transcribe,
+vi.mock('../src/server/podcast/transcript-check.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/server/podcast/transcript-check.ts')>()),
+  draftTranscript: async () => ({ text: await transcribe(), check: { at: '2026-12-30T12:00:00Z', fixes: [{ was: 'Carlos', now: 'Carlis', why: 'WT45' }], doubts: [], rounds: 1, missed: [] } }),
 }));
 
 const work = mkdtempSync(join(tmpdir(), 'wt-podcast-routes-'));
@@ -571,6 +571,7 @@ describe('the transcript draft', () => {
     const r = await call('POST', `/episodes/${id}/transcribe`, { replace: true });
     expect(r.status).toBe(200);
     expect(eps.getEpisode(id)!.doc.transcript).toBe('A fresh draft.');
+    expect(eps.getEpisode(id)!.doc.transcript_check?.fixes).toHaveLength(1);
   });
 
   it('never lands over an edit made while it was being drafted', async () => {

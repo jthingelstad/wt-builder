@@ -27,6 +27,8 @@ import { fetchPublic, readCapped } from './integrations/page.ts';
 import { linkedBeforeText, type LinkedBefore } from './linked-before.ts';
 
 const MODEL = 'claude-opus-5-6';
+/** The same model, for the podcast's transcript check. */
+export const EDITOR_MODEL = MODEL;
 
 /**
  * The contract asks for temperature 0 on the proof pass. Claude Opus 5 rejects
