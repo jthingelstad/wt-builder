@@ -42,7 +42,7 @@ import { log } from '../log.ts';
 import { AudioClash, placeAudio } from './bucket.ts';
 import { durationSeconds, master, masteredPath, measuredSeconds, tagged } from './master.ts';
 import * as eps from './store.ts';
-import { hintsFor, transcribe } from './transcribe.ts';
+import { draftTranscript } from './transcript-check.ts';
 import { RECHECK_MS, verifyEpisode } from './verify.ts';
 
 github.useToken(config.anotherRepo, () => credentials.anotherGithubToken, 'ANOTHER_GITHUB_PAT_TOKEN');
@@ -440,6 +440,8 @@ function applySettings(doc: EpisodeDoc, body: Record<string, unknown>): EventInp
   if (typeof body.transcript === 'string' && body.transcript !== (doc.transcript ?? '')) {
     doc.transcript = body.transcript.slice(0, 1_000_000);
     delete doc.transcript_stale;
+    // Jamie has read an unchecked draft: it is Jamie's now, not a warning.
+    if (doc.transcript_check?.failed) delete doc.transcript_check;
     events.push({ kind: 'edit', anchor: 'transcript', summary: 'Edited the transcript', data: { field: 'transcript' } });
   }
   return events;
@@ -694,8 +696,7 @@ export const podcastRoutes: Route[] = [
     const started = Date.now();
     record(id!, { kind: 'audio', summary: 'Transcribing the mastered audio', anchor: 'transcript', data: { action: 'transcribe' } });
     try {
-      const seconds = doc.audio?.duration_seconds ?? await durationSeconds(masteredPath(id!));
-      const text = await transcribe(masteredPath(id!), seconds, hintsFor(doc));
+      const { text, check } = await draftTranscript(masteredPath(id!), doc);
       const ms = Date.now() - started;
       const paragraphs = text.split('\n\n').filter(Boolean).length;
       // Edited while the audio was being listened to (another tab, or a
@@ -704,10 +705,10 @@ export const podcastRoutes: Route[] = [
         record(id!, { kind: 'audio', actor: 'wt-builder', summary: 'Transcript draft set aside — the transcript was edited meanwhile', anchor: 'transcript', data: { action: 'set-aside', ms } });
         throw new HttpError(409, 'the transcript was edited while the draft was made — your text is kept; Transcribe again to replace it', 'transcript-moved');
       }
-      return fresh(id!, (d) => { d.transcript = text; delete d.transcript_stale; }, [{
+      return fresh(id!, (d) => { d.transcript = text; d.transcript_check = check; delete d.transcript_stale; }, [{
         kind: 'audio', actor: 'wt-builder', anchor: 'transcript',
-        summary: `Transcript drafted — ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}, in ${took(ms)}`,
-        data: { action: 'transcribed', ms, paragraphs },
+        summary: `Transcript drafted — ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}, ${check.failed ? 'not checked' : `${check.fixes.length} misheard put right, ${check.doubts.length} in doubt`}, in ${took(ms)}`,
+        data: { action: 'transcribed', ms, paragraphs, fixes: check.fixes.length, doubts: check.doubts.length, ...(check.failed ? { unchecked: true } : {}) },
       }]);
     } catch (err) {
       if (err instanceof HttpError) throw err;

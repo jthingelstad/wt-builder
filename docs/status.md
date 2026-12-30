@@ -1049,9 +1049,21 @@ first real episode is the first real run.
   `transcript-moved`, logged), never written over it. A transcript left
   from before a new master is flagged (`transcript_stale`): a warning at
   the send and an open tick until it is transcribed again or edited.
-  Tried on episode 1's published mp3 on 2026-12-30, from a script: 2% of
-  the words differ from the published transcript, in 23 paragraphs to its
-  25, in 8 seconds. Never yet run from the page.
+- **The transcript is checked before Jamie sees it**
+  (`src/server/podcast/transcript-check.ts`, 2026-12-30): Whisper on Otto
+  listens too (`uvx`, `mlx-whisper` 0.4.3), Claude lists the names and the
+  doubtful spots, each is looked up in the archive, the audio is heard
+  again with the spellings found, Claude fixes what was misheard, and fresh
+  reads try to refute the fixes until one changes nothing (three at most).
+  Only listed fixes are applied. `transcript_check` holds the fixes with
+  their reasons, the doubts and any pass that could not run, and the page
+  shows them. A check that fails leaves the first draft, marked unchecked,
+  with a warning at the send.
+  Tried on episode 1's published mp3 on 2026-12-30, from a script: about 70
+  seconds, 1.7% of the words differ from the published transcript, nearly
+  all of them fillers it leaves out, and every name right. With mistakes
+  planted in all three listens and podcasts kept out of the lookup, it put
+  the names right from the archive. Never yet run from the page.
 - **Send — the `another` leg.** `POST /api/episodes/:id/send[?force=1]`
   first puts the mp3 (re-tagged with the episode as it stands) in the
   another-site audio bucket (`WT_BUILDER_ANOTHER_AUDIO_BUCKET`) at

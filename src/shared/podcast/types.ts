@@ -129,6 +129,28 @@ export interface AudioState {
   mastered_at: string;
 }
 
+/** One mishearing put right: every place `was` stood in the draft now says `now`. */
+export interface TranscriptFix {
+  was: string;
+  now: string;
+  /** What it rests on: the archive, the second listen, the outline. */
+  why: string;
+}
+
+/** The passes over a transcript draft (src/server/podcast/transcript-check.ts). */
+export interface TranscriptCheck {
+  at: string;
+  fixes: TranscriptFix[];
+  /** What the passes could not settle, for Jamie to listen to. */
+  doubts: { text: string; why: string }[];
+  /** Verifying reads made after the fixes. */
+  rounds: number;
+  /** Passes that could not run, each in a sentence. */
+  missed: string[];
+  /** The check itself never finished: the draft is as first heard. */
+  failed?: boolean;
+}
+
 export interface EpisodeDoc {
   schema_version: number;
   episode: EpisodeMeta;
@@ -150,6 +172,8 @@ export interface EpisodeDoc {
    * may describe the old take. Cleared by a new draft or an edit to it.
    */
   transcript_stale?: boolean;
+  /** What the checking passes did to the draft. Shown beside it; never published. */
+  transcript_check?: TranscriptCheck;
   audio?: AudioState;
   /** One leg: the commit to another.thingelstad.com. */
   sends?: { another?: SendState };

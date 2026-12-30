@@ -149,6 +149,12 @@
 }
 .pc-text { font-size: 14px; resize: vertical; }
 .pc-transcript { font-family: Georgia, serif; font-size: 14.5px; line-height: 1.6; }
+.pc-heard { margin-top: 8px; font-size: 13px; line-height: 1.5; }
+.pc-heard p { margin: 0 0 4px; }
+.pc-heard ul { margin: 4px 0; padding-left: 18px; }
+.pc-heard-head { font-weight: 600; }
+.pc-heard-missed { color: var(--muted); }
+.pc-heard summary { cursor: pointer; }
 .pc-outline input:focus, .pc-outline textarea:focus, .pc-text:focus, .pc-rail input:focus, .pc-rail textarea:focus {
   outline: none; border-color: var(--blue);
 }

@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 import { credentials } from '../config.ts';
 import type { EpisodeDoc } from '../../shared/podcast/types.ts';
+import { measuredSeconds } from './master.ts';
 
 export const MODEL = 'gpt-transcribe';
 /** A pause this long starts a new paragraph. */
@@ -122,7 +123,7 @@ export function hintsFor(doc: EpisodeDoc): Hints {
 }
 
 /** Resolves to stderr: where ffmpeg writes what `silencedetect` found. */
-function run(cmd: string, args: string[]): Promise<string> {
+export function run(cmd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const proc = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
@@ -158,13 +159,15 @@ async function hear(bytes: Buffer, hints: Hints): Promise<string> {
 }
 
 /** Transcribe a mastered mp3 into contract-shaped paragraphs. */
-export async function transcribe(mp3Path: string, durationSeconds: number, hints: Hints): Promise<string> {
+export async function transcribe(mp3Path: string, hints: Hints): Promise<string> {
   if (!credentials.openaiKey) throw new Error('OPENAI_API_KEY is not configured — transcription needs it');
+  // To the fraction: a rounded length would cut the last word off.
+  const seconds = await measuredSeconds(mp3Path);
   const log = await run('ffmpeg', [
     '-hide_banner', '-nostats', '-i', mp3Path,
     '-map', '0:a', '-af', `silencedetect=noise=${PAUSE_DB}dB:d=${PARAGRAPH_PAUSE}`, '-f', 'null', '-',
   ]);
-  const spans = stretches(pausesIn(log, durationSeconds), durationSeconds);
+  const spans = stretches(pausesIn(log, seconds), seconds);
   const work = await mkdtemp(join(tmpdir(), 'wt-episode-transcribe-'));
   try {
     const texts: string[] = new Array(spans.length).fill('');

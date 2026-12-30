@@ -16,7 +16,7 @@ import { credentials } from '../src/server/config.ts';
 import { hintsFor, MODEL, paragraphs, pausesIn, stretches, transcribe } from '../src/server/podcast/transcribe.ts';
 import type { EpisodeDoc } from '../src/shared/podcast/types.ts';
 
-const present = spawnSync('ffmpeg', ['-version']).status === 0;
+const present = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 
 describe('the pauses', () => {
   it('reads ffmpeg\'s log, and closes a pause the recording ends in', () => {
@@ -104,11 +104,24 @@ describe.runIf(present)('a draft, with the service stubbed', () => {
       if (first) await new Promise((r) => setTimeout(r, 30));
       return new Response(JSON.stringify({ text: first ? 'The first stretch.' : 'The second stretch.' }));
     }));
-    expect(await transcribe(mp3, 8, hintsFor(doc))).toBe('The first stretch.\n\nThe second stretch.');
+    expect(await transcribe(mp3, hintsFor(doc))).toBe('The first stretch.\n\nThe second stretch.');
     expect(sent).toHaveLength(2);
     expect(sent[0]!.form.get('model')).toBe(MODEL);
     expect(sent[0]!.form.get('prompt')).toContain('Carlis');
     expect(sent[0]!.form.getAll('keywords[]')).toContain('Buttondown');
+  });
+
+  it('hears to the very end of a recording whose length is not a whole second', async () => {
+    const cut = join(dir, 'cut.mp3');
+    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=8.45', '-b:a', '128k', cut]);
+    credentials.openaiKey = 'test';
+    let size = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: FormData }) => {
+      size = (init.body.get('file') as File).size;
+      return new Response(JSON.stringify({ text: 'All of it was heard.' }));
+    }));
+    await transcribe(cut, hintsFor(doc));
+    expect(size / 16_000).toBeGreaterThan(8.4);
   });
 
   it('tries again when the service is busy, and says so when it refuses', async () => {
@@ -116,10 +129,10 @@ describe.runIf(present)('a draft, with the service stubbed', () => {
     credentials.openaiKey = 'test';
     let calls = 0;
     vi.stubGlobal('fetch', vi.fn(async () => (++calls <= 1 ? new Response('busy', { status: 429 }) : new Response(JSON.stringify({ text: 'Heard it fine.' })))));
-    expect(await transcribe(mp3, 8, hintsFor(doc))).toBe('Heard it fine.\n\nHeard it fine.');
+    expect(await transcribe(mp3, hintsFor(doc))).toBe('Heard it fine.\n\nHeard it fine.');
     expect(calls).toBe(3);
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no such model', { status: 404 })));
-    await expect(transcribe(mp3, 8, hintsFor(doc))).rejects.toThrow(/transcription failed: 404.*no such model/);
+    await expect(transcribe(mp3, hintsFor(doc))).rejects.toThrow(/transcription failed: 404.*no such model/);
     rmSync(dir, { recursive: true, force: true });
   });
 });
