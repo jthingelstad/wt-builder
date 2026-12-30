@@ -362,7 +362,7 @@ written locally, and read back from there on a local miss. The local
 directory is a cache of the store and can be emptied at any time.
 
 Why a store and not a manifest: the key already says everything about a
-piece — model, voice, speed, and the exact text — so the pieces index
+piece — engine, voice, and the exact text — so the pieces index
 themselves. A per-block manifest, an assets table in SQLite, and S3 copies of
 either were considered and rejected as second sources of truth beside the
 website's frontmatter, which already names every published asset and is what
@@ -370,12 +370,28 @@ the site actually serves from. "What do we have for WT-N" is answered by
 reading `archive/N.md` and HEAD-ing three URLs.
 
 The consequence Jamie asked for: a change to pauses, mastering, chapters, or
-art re-assembles for free, on any machine. Only a changed voice, model, speed,
-or word is new speech. `TTS_SPEED` is settled at 1.0 for that reason — every
+art re-assembles for free, on any machine. Only a changed voice, engine,
+or word is new speech. There is no speed setting for that reason — every
 podcast player gives the listener a speed control.
 
 The back catalogue (issues 1–349) is rendered from the frozen scripts in
 `backfill/` through the same assembler; see `backfill/README.md`.
+
+## The voices are Matthew and Nate (2026-12-30)
+
+OpenAI shuts `tts-1-hd` down on 2027-01-06, and echo and nova as readers knew
+them go with it. Jamie heard 23 samples of WT357, each about a minute, and
+chose: "Matthew for my narration and Nate for Thingy". Both are Amazon Polly
+generative voices. OpenAI's replacement model garbled a version number in
+every Thingy voice tried; neither Polly voice made a clear mistake.
+
+Published editions keep the voices they were read in: the mp3s stay where
+they are and nothing is re-rendered. Re-sending the podcast of an older issue
+says all of it again, in the new voices, because a stored piece is found by
+its voice. The old pieces stay in the store, unread.
+
+There is no fallback to another service. A failed call is retried and then
+fails the podcast leg, as before; an edition never changes voice halfway.
 
 ## The cutoff is always midnight (settled 2026-08-28)
 

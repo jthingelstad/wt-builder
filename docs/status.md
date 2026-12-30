@@ -735,8 +735,8 @@ finished, what is half-finished, and what has never run.
   persona's name for him from 2026-11-03; "my agentic librarian" before),
   linked to thingy.thingelstad.com, around Membership and Echoes: a tinted,
   labelled panel on the site (`.from-thingy` in weekly.thingelstad.com), an
-  inline-styled block in email, and Thingy's own voice (nova, until Jamie
-  picks one by ear) in audio. `VOICE_ID` records both voices. Heard in
+  inline-styled block in email, and Thingy's own voice (Nate since
+  2026-12-30, nova before) in audio. `VOICE_ID` records both voices. Heard in
   WT350's send (2026-09-20). Membership's audio chapter shows him in the
   concert outfit (`img/thingy-concert.png`, 2026-11-03), Echoes' the
   librarian portrait.
@@ -773,6 +773,12 @@ finished, what is half-finished, and what has never run.
   `npm run backfill:audio -- --plan --all` parses all 350 at no cost, `--dry`
   renders to `tmp/backfill/` for a listen, `--write` puts the audio fields
   into the archive page. Not yet run for real: the calibration listen is next.
+- **The audio edition speaks with Amazon Polly** (2026-12-30) — Matthew for
+  Jamie, Nate for Thingy, on the generative engine, in place of OpenAI's
+  `tts-1-hd` (`docs/decisions.md`, *The voices are Matthew and Nate*).
+  The AWS user in `.env` needs `polly:SynthesizeSpeech`. WT357 was rendered
+  whole to local files the same day (81 blocks, 14:01); **no issue has been
+  sent with these voices yet.** WT358 is the first.
 - **The spoken pieces are stored** (2026-09-22) — `speakCached` writes every
   new piece to `weekly-thing/tts/` on the CDN bucket before the local cache,
   and reads back from there on a miss; the 132 pieces already on disk were

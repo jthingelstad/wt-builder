@@ -389,10 +389,10 @@ describe('audio assembly', () => {
   });
 
   it('keys a cached piece by what is said, by whom, and how', () => {
-    expect(pieceKey('Hello.', 'echo')).toBe(pieceKey('Hello.', 'echo'));
-    expect(pieceKey('Hello.', 'echo')).not.toBe(pieceKey('Hello.', 'nova'));
-    expect(pieceKey('Hello.', 'echo')).not.toBe(pieceKey('Hello!', 'echo'));
-    expect(pieceKey('Hello.', 'echo', 'tts-1-hd', 0.9)).not.toBe(pieceKey('Hello.', 'echo', 'tts-1-hd', 1));
+    expect(pieceKey('Hello.', 'Matthew')).toBe(pieceKey('Hello.', 'Matthew'));
+    expect(pieceKey('Hello.', 'Matthew')).not.toBe(pieceKey('Hello.', 'Nate'));
+    expect(pieceKey('Hello.', 'Matthew')).not.toBe(pieceKey('Hello!', 'Matthew'));
+    expect(pieceKey('Hello.', 'Matthew', 'neural')).not.toBe(pieceKey('Hello.', 'Matthew', 'generative'));
   });
 });
 
