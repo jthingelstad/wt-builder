@@ -202,8 +202,10 @@ DRAFT at an unguessable URL, with `no-store` so that deleting it revoked it.
   edition needs no second source.
 - **TTS is Amazon Polly**, the generative engine (Matthew for Jamie, Nate for
   Thingy; since 2026-12-30, OpenAI `tts-1-hd` before), one call per script
-  block, signed with the AWS identity in `.env`, which needs
-  `polly:SynthesizeSpeech`. One call says at most 3,000 characters; a longer
+  block, signed with the AWS identity in `.env`, which has
+  `polly:SynthesizeSpeech` from the inline policy
+  `wt-builder-polly-synthesize-speech` on the IAM user `wt-archive` (Jamie
+  approved it 2026-12-30). One call says at most 3,000 characters; a longer
   block is several calls joined. The pieces are assembled with
   placed silence, then mastered with a two-pass ffmpeg loudnorm to broadcast
   levels and tagged with ID3v2.3, chapters, and attached cover art. Studio's

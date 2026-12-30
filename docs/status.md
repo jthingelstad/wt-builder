@@ -776,8 +776,8 @@ finished, what is half-finished, and what has never run.
 - **The audio edition speaks with Amazon Polly** (2026-12-30) — Matthew for
   Jamie, Nate for Thingy, on the generative engine, in place of OpenAI's
   `tts-1-hd` (`docs/decisions.md`, *The voices are Matthew and Nate*).
-  The AWS user in `.env` needs `polly:SynthesizeSpeech`. WT357 was rendered
-  whole to local files the same day (81 blocks, 14:01); **no issue has been
+  The AWS user in `.env` may call Polly since the same day. WT357 was rendered
+  whole to local files (81 blocks, 14:01); **no issue has been
   sent with these voices yet.** WT358 is the first.
 - **The spoken pieces are stored** (2026-09-22) — `speakCached` writes every
   new piece to `weekly-thing/tts/` on the CDN bucket before the local cache,
