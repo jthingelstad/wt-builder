@@ -1038,15 +1038,20 @@ first real episode is the first real run.
   transcript is being drafted, and a send or a draft while one is being
   mastered, and a send and a draft never overlap: what is sent or
   transcribed is always the current master and transcript.
-- **Transcript.** `POST …/transcribe` sends the mastered mp3 to OpenAI
-  `whisper-1` in 10-minute chunks and drafts paragraphs on 1.25 s pauses
-  (`src/server/podcast/transcribe.ts`); 409 `has-transcript` unless
+- **Transcript.** `POST …/transcribe` drafts it with OpenAI
+  `gpt-transcribe` (`src/server/podcast/transcribe.ts`; `whisper-1` until
+  2026-12-30). ffmpeg finds the pauses of 0.8 s or more, each stretch
+  between them is transcribed on its own (four at a time) and is a
+  paragraph, and the episode's title, summary, outline and links go along
+  as hints for the names. 409 `has-transcript` unless
   `replace`. The box is locked while a draft is made, and a draft that
   finds the transcript edited meanwhile is set aside (409
   `transcript-moved`, logged), never written over it. A transcript left
   from before a new master is flagged (`transcript_stale`): a warning at
   the send and an open tick until it is transcribed again or edited.
-  Never run.
+  Tried on episode 1's published mp3 on 2026-12-30, from a script: 2% of
+  the words differ from the published transcript, in 23 paragraphs to its
+  25, in 8 seconds. Never yet run from the page.
 - **Send — the `another` leg.** `POST /api/episodes/:id/send[?force=1]`
   first puts the mp3 (re-tagged with the episode as it stands) in the
   another-site audio bucket (`WT_BUILDER_ANOTHER_AUDIO_BUCKET`) at
